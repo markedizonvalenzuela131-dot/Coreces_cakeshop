@@ -3,8 +3,8 @@
 // ============================================================================
 
 import React from 'react';
-import { Check, Package, Truck, Calendar, Clock, AlertCircle, XCircle } from 'lucide-react';
-import { Modal } from '@/components/ui';
+import { Check, Package, Truck, Clock, AlertCircle, XCircle, Printer } from 'lucide-react';
+import { Button, Modal } from '@/components/ui';
 import { formatCurrency, formatDate, getOrderStatusColor } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 import type { OrderRecord } from '@/data/mockData.types';
@@ -14,6 +14,7 @@ interface OrderDetailModalProps {
   order: OrderRecord;
   isOpen: boolean;
   onClose: () => void;
+  onPrint?: () => void;
   title?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
 }
@@ -39,6 +40,7 @@ export function OrderDetailModal({
   order,
   isOpen,
   onClose,
+  onPrint,
   title = 'Order Details',
   size = 'lg',
 }: OrderDetailModalProps) {
@@ -125,6 +127,25 @@ export function OrderDetailModal({
           </div>
         </div>
 
+        {order.statusHistory && order.statusHistory.length > 0 && (
+          <div className="border-t border-border pt-4">
+            <h4 className="font-medium text-charcoal-900 mb-3">Status History</h4>
+            <ol className="space-y-3">
+              {order.statusHistory.map((entry, index) => (
+                <li key={`${entry.date}-${index}`} className="flex items-start justify-between gap-4 text-body-sm">
+                  <div>
+                    <p className="font-medium text-charcoal-900">{entry.status}</p>
+                    <p className="text-text-muted">{entry.note}</p>
+                  </div>
+                  <time className="text-text-muted whitespace-nowrap" dateTime={entry.date}>
+                    {formatDate(entry.date)}
+                  </time>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+
         {/* Order Info Grid */}
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="space-y-3">
@@ -186,7 +207,7 @@ export function OrderDetailModal({
           <h4 className="font-medium text-charcoal-900 mb-3">Order Items</h4>
           <div className="space-y-3">
             {order.items.map((item, index) => (
-              <div key={index} className="flex items-center justify-between p-3 bg-warm-50/50 rounded-lg">
+              <div key={index} className="flex items-center justify-between p-3 rounded-lg border border-border hover:bg-warm-50/50 transition-colors">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-lg bg-warm-100 flex items-center justify-center">
                     <svg className="w-5 h-5 text-warm-400" fill="currentColor" viewBox="0 0 24 24">
@@ -218,16 +239,14 @@ export function OrderDetailModal({
 
         {/* Actions */}
         <div className="flex gap-3 pt-4 border-t border-border">
-          <button
-            type="button"
-            className="btn btn-outline flex-1"
-            onClick={onClose}
-          >
+          <Button variant="outline" className="flex-1" onClick={onClose}>
             Close
-          </button>
-          <a href={`/orders/${order.orderId}`} className="btn btn-primary flex-1 text-center">
-            View Full Details
-          </a>
+          </Button>
+          {onPrint && (
+            <Button className="flex-1" onClick={onPrint} leftIcon={<Printer className="w-4 h-4" />}>
+              Print Packing Slip
+            </Button>
+          )}
         </div>
       </div>
     </Modal>

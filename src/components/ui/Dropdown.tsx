@@ -2,7 +2,7 @@
 // SweetCrumb Bakery - Dropdown Components
 // ============================================================================
 
-import { useRef, useEffect, useState, type ReactNode } from 'react';
+import { useRef, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { ChevronDown, Check, X, MoreHorizontal } from 'lucide-react';
@@ -32,7 +32,7 @@ export type DropdownItem = DropdownMenuItem | DropdownDividerItem;
 
 interface DropdownMenuProps {
   items: DropdownItem[];
-  onSelect: (value: string, item: DropdownItem) => void;
+  onSelect?: (value: string, item: DropdownItem) => void;
   trigger: ReactNode;
   align?: 'left' | 'right';
   offset?: number;
@@ -52,8 +52,54 @@ export function DropdownMenu({
   menuClassName,
 }: DropdownMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setMenuPosition(null);
+      return;
+    }
+
+    const updatePosition = () => {
+      const trigger = triggerRef.current;
+      const menu = menuRef.current;
+      if (!trigger || !menu) return;
+
+      const triggerRect = trigger.getBoundingClientRect();
+      const menuRect = menu.getBoundingClientRect();
+      const viewportPadding = 8;
+      const spaceBelow = Math.max(0, window.innerHeight - triggerRect.bottom - offset - viewportPadding);
+      const spaceAbove = Math.max(0, triggerRect.top - offset - viewportPadding);
+      const openAbove = menu.scrollHeight > spaceBelow && spaceAbove > spaceBelow;
+      const maxHeight = openAbove ? spaceAbove : spaceBelow;
+      const visibleHeight = Math.min(menu.scrollHeight, maxHeight);
+      const top = openAbove
+        ? triggerRect.top - offset - visibleHeight
+        : triggerRect.bottom + offset;
+      const left = align === 'right'
+        ? triggerRect.right - menuRect.width
+        : triggerRect.left;
+
+      setMenuPosition({
+        top: Math.max(viewportPadding, Math.min(top, window.innerHeight - visibleHeight - viewportPadding)),
+        left: Math.max(
+          viewportPadding,
+          Math.min(left, window.innerWidth - menuRect.width - viewportPadding)
+        ),
+        maxHeight,
+      });
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [isOpen, align, offset]);
 
   // Close on outside click
   useEffect(() => {
@@ -74,7 +120,7 @@ export function DropdownMenu({
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setIsOpen(false);
-        triggerRef.current?.focus();
+        triggerRef.current?.querySelector<HTMLElement>('button, [tabindex]')?.focus();
       }
     };
 
@@ -86,7 +132,7 @@ export function DropdownMenu({
 
   const handleItemClick = (item: DropdownMenuItem) => {
     if (item.disabled) return;
-    onSelect(item.value, item);
+    onSelect?.(item.value, item);
     if (item.onClick) {
       item.onClick();
     }
@@ -95,7 +141,15 @@ export function DropdownMenu({
     }
   };
 
-  const triggerWrap = <div className={clsx('relative inline-block', className)}>{trigger}</div>;
+  const triggerWrap = (
+    <div
+      ref={triggerRef}
+      className={clsx('relative inline-block', className)}
+      onClick={() => setIsOpen(open => !open)}
+    >
+      {trigger}
+    </div>
+  );
 
   if (!isOpen) {
     return triggerWrap;
@@ -106,10 +160,18 @@ export function DropdownMenu({
       ref={menuRef}
       className={clsx(
         'dropdown-menu',
-        align === 'right' ? 'right-0' : 'left-0',
         menuClassName
       )}
-      style={{ marginTop: offset }}
+      style={{
+        position: 'fixed',
+        top: menuPosition?.top ?? 0,
+        left: menuPosition?.left ?? 0,
+        maxHeight: menuPosition?.maxHeight,
+        maxWidth: 'calc(100vw - 16px)',
+        overflowY: 'auto',
+        marginTop: 0,
+        visibility: menuPosition ? 'visible' : 'hidden',
+      }}
       role="menu"
       aria-orientation="vertical"
     >

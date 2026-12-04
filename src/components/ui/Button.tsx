@@ -30,19 +30,19 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref
   ) => {
-    const baseStyles = 'inline-flex items-center justify-center gap-2 font-medium transition-all duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none';
+    const baseStyles = 'inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-all duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none';
 
     const variantStyles = {
       primary: 'bg-primary text-white hover:bg-primary-hover focus-visible:ring-primary active:bg-primary/90 shadow-card hover:shadow-lg',
-      secondary: 'bg-sage-500 text-white hover:bg-sage-600 focus-visible:ring-sage-500 active:bg-sage-500/90 shadow-card hover:shadow-lg',
-      outline: 'border-2 border-border-strong bg-transparent hover:bg-warm-50 focus-visible:ring-warm-500 active:bg-warm-100',
-      ghost: 'bg-transparent hover:bg-warm-100 focus-visible:ring-warm-500 active:bg-warm-200 text-charcoal-700',
+      secondary: 'bg-primary-light text-primary hover:bg-primary-light/80 focus-visible:ring-primary active:bg-primary-light shadow-card hover:shadow-lg',
+      outline: 'border border-border-strong bg-white hover:bg-warm-50 focus-visible:ring-primary active:bg-warm-100',
+      ghost: 'bg-transparent hover:bg-warm-100 focus-visible:ring-primary active:bg-warm-200 text-charcoal-700',
       destructive: 'bg-rose-500 text-white hover:bg-rose-600 focus-visible:ring-rose-500 active:bg-rose-500/90 shadow-card hover:shadow-lg',
     };
 
     const sizeStyles = {
-      sm: 'px-3 py-1.5 text-caption gap-1.5 rounded-lg',
-      md: 'px-4 py-2.5 text-body-sm gap-2 rounded-lg',
+      sm: 'px-3 py-1.5 text-caption gap-1.5 rounded-xl',
+      md: 'px-4 py-2.5 text-body-sm gap-2 rounded-xl',
       lg: 'px-6 py-3 text-body-lg gap-2 rounded-xl',
       icon: 'p-2.5 rounded-lg',
     };

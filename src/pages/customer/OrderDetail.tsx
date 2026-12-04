@@ -1,5 +1,5 @@
 // ============================================================================
-// SweetCrumb Bakery - Order Detail Page (Refactored)
+// CorecesCake Bakery - Order Detail Page (Refactored)
 // ============================================================================
 
 import { useParams, Link } from 'react-router-dom';
@@ -8,7 +8,8 @@ import { Button, Badge, Card, StatusBadge } from '@/components/ui';
 import { Breadcrumb } from '@/components/ui';
 import { formatCurrency, formatDate, formatTime, cn, downloadFile, toCalendarDate, escapeCalendarText } from '@/lib/utils';
 import { clsx } from 'clsx';
-import { getStoredOrder } from '@/utils/orderStore';
+import { getStoredOrder, type StoredOrder } from '@/utils/orderStore';
+import { useAuth } from '@/context';
 import { toast } from 'sonner';
 
 // -----------------------------------------------------------------------------
@@ -25,13 +26,22 @@ const statusSteps = [
 
 export function OrderDetail() {
   const { id } = useParams();
-
+  const { user } = useAuth();
   const storedOrder = id ? getStoredOrder(id) : undefined;
-  const order = storedOrder
+  const storedOrderIsOwned = storedOrder && storedOrder.customerId === user?.id;
+  const order: StoredOrder | null = storedOrderIsOwned && storedOrder
     ? {
         ...storedOrder,
-        remarks: storedOrder.remarks,
-        pickupSchedule: storedOrder.pickupSchedule,
+        pickupSchedule: storedOrder.pickupSchedule || {
+          pickupScheduleId: storedOrder.orderId,
+          preferredDate: storedOrder.pickupDate,
+          preferredTime: storedOrder.pickupTime,
+          availabilityFlag: true,
+          notes: '',
+        },
+        statusHistory: storedOrder.statusHistory || [
+          { status: storedOrder.statusName, date: storedOrder.orderDate, note: `Order ${storedOrder.statusName.toLowerCase()}` },
+        ],
       }
     : null;
 
@@ -52,11 +62,11 @@ export function OrderDetail() {
 
   const currentStepIndex = statusSteps.findIndex(s => s.name === order.statusName);
   const subtotal = order.items.reduce((sum, item) => sum + item.lineTotal, 0);
-  const tax = order.totalAmount - subtotal;
+  const discount = order.discountAmount || 0;
 
   const downloadReceipt = () => {
     const receipt = [
-      'SweetCrumb Bakery - Order Receipt',
+      'CorecesCake Bakery - Order Receipt',
       `Order: ${order.orderId}`,
       `Date: ${formatDate(order.orderDate)}`,
       `Customer: ${order.customer.firstName} ${order.customer.lastName}`,
@@ -64,7 +74,7 @@ export function OrderDetail() {
       ...order.items.map(item => `${item.quantity} x ${item.productName} - ${formatCurrency(item.lineTotal)}`),
       '',
       `Subtotal: ${formatCurrency(subtotal)}`,
-      `Tax: ${formatCurrency(tax)}`,
+      ...(discount > 0 ? [`Discount (${order.promoCode || 'Promo'}): -${formatCurrency(discount)}`] : []),
       `Total: ${formatCurrency(order.totalAmount)}`,
       `Pickup: ${formatDate(order.pickupSchedule.preferredDate)} at ${formatTime(order.pickupSchedule.preferredTime)}`,
     ].join('\n');
@@ -79,14 +89,14 @@ export function OrderDetail() {
       const event = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
-        'PRODID:-//SweetCrumb Bakery//Pickup//EN',
+        'PRODID:-//CorecesCake Bakery//Pickup//EN',
         'BEGIN:VEVENT',
         `UID:${order.orderId}@sweetcrumb`,
         `DTSTAMP:${toCalendarDate(new Date().toISOString().slice(0, 10), '00:00')}`,
         `DTSTART:${start}`,
         `DTEND:${end}`,
-        `SUMMARY:${escapeCalendarText(`SweetCrumb pickup - ${order.orderId}`)}`,
-        `DESCRIPTION:${escapeCalendarText(`Pick up order ${order.orderId} from SweetCrumb Bakery.`)}`,
+        `SUMMARY:${escapeCalendarText(`CorecesCake pickup - ${order.orderId}`)}`,
+        `DESCRIPTION:${escapeCalendarText(`Pick up order ${order.orderId} from CorecesCake Bakery.`)}`,
         'END:VEVENT',
         'END:VCALENDAR',
       ].join('\r\n');
@@ -100,7 +110,7 @@ export function OrderDetail() {
     try {
       if (navigator.share) {
         await navigator.share({
-          title: `SweetCrumb order ${order.orderId}`,
+          title: `CorecesCake order ${order.orderId}`,
           text: `Order status: ${order.statusName}`,
           url: window.location.href,
         });
@@ -215,7 +225,7 @@ export function OrderDetail() {
               </div>
               <div className="divide-y divide-border">
                 {order.items.map((item, index) => (
-                  <Link key={index} to={`/product/${item.productId}`} className="p-6 flex gap-4 hover:bg-warm-50/50 transition-colors">
+                  <div key={index} className="p-6 flex gap-4">
                     <div className="w-20 h-20 rounded-lg overflow-hidden bg-warm-50 flex-shrink-0">
                       <img
                         src={item.imageReference || '/placeholder-cake.svg'}
@@ -229,7 +239,7 @@ export function OrderDetail() {
                       <p className="text-body-sm text-text-muted">Qty: {item.quantity} × {formatCurrency(item.unitPriceAtOrder)}</p>
                     </div>
                     <p className="font-semibold text-primary">{formatCurrency(item.lineTotal)}</p>
-                  </Link>
+                  </div>
                 ))}
               </div>
             </Card>
@@ -283,10 +293,12 @@ export function OrderDetail() {
                   <span className="text-text-secondary">Subtotal</span>
                   <span className="font-medium text-charcoal-900">{formatCurrency(subtotal)}</span>
                 </div>
-                <div className="flex justify-between text-body">
-                  <span className="text-text-secondary">Tax (12%)</span>
-                  <span className="font-medium text-charcoal-900">{formatCurrency(tax)}</span>
-                </div>
+                {discount > 0 && (
+                  <div className="flex justify-between text-body">
+                    <span className="text-text-secondary">Discount ({order.promoCode || 'Promo'})</span>
+                    <span className="font-medium text-sage-600">-{formatCurrency(discount)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-body">
                   <span className="text-text-secondary text-sage-600">Pickup Fee</span>
                   <span className="font-medium text-sage-600">Free</span>
@@ -321,7 +333,7 @@ export function OrderDetail() {
                   </div>
                   <div>
                     <p className="text-caption text-text-muted uppercase tracking-wider">Location</p>
-                    <p className="text-body text-text-secondary">SweetCrumb Bakery, 123 Baker Street, Manila</p>
+                    <p className="text-body text-text-secondary">CorecesCake Bakery, 123 Baker Street, Manila</p>
                   </div>
                 </div>
 
@@ -343,9 +355,9 @@ export function OrderDetail() {
                     <Phone className="w-5 h-5 text-primary" />
                     <span>Call: +63 2 8123 4567</span>
                   </a>
-                  <a href="mailto:support@sweetcrumb.com" className="flex items-center gap-3 text-body text-text-secondary hover:text-primary transition-colors">
+                  <a href="mailto:hello@corecescake.com" className="flex items-center gap-3 text-body text-text-secondary hover:text-primary transition-colors">
                     <Mail className="w-5 h-5 text-primary" />
-                    <span>Email: support@sweetcrumb.com</span>
+                    <span>Email: hello@corecescake.com</span>
                   </a>
                 </div>
               </div>

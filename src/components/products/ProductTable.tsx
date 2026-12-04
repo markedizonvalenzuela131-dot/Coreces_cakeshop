@@ -105,7 +105,6 @@ export function createProductColumns(actions: ProductTableActions): Column<Produ
               <MoreHorizontal className="w-5 h-5" />
             </button>
           }
-          onSelect={() => {}}
           items={[
             {
               label: 'View',

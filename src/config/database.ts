@@ -6,7 +6,8 @@ import { DatabaseConfig } from '@/database/adapters';
 
 // -----------------------------------------------------------------------------
 // Database Configuration
-// Choose your database type and configure accordingly
+// Legacy adapter descriptors only. The React app must access MySQL through
+// the Node API; database credentials belong in server/.env.
 // -----------------------------------------------------------------------------
 
 const env = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env ?? {};
@@ -34,11 +35,11 @@ export const postgresDatabaseConfig: DatabaseConfig = {
 // For production with MySQL
 export const mysqlDatabaseConfig: DatabaseConfig = {
   type: 'mysql',
-  host: env.DB_HOST || 'localhost',
-  port: parseInt(env.DB_PORT || '3306'),
-  database: env.DB_NAME || 'sweetcrumb',
-  username: env.DB_USER || 'root',
-  password: env.DB_PASSWORD || '',
+  host: 'localhost',
+  port: 3306,
+  database: env.VITE_DB_NAME || 'corecescake',
+  username: '',
+  password: '',
   ssl: false,
 };
 

@@ -24,6 +24,7 @@ interface FormFieldProps<T extends FieldValues> {
   error?: string;
   hint?: string;
   rules?: Record<string, unknown>;
+  showError?: boolean;
   children: (props: {
     field: any;
     fieldState: { error?: { message?: string }; isDirty: boolean; isTouched: boolean };
@@ -38,6 +39,7 @@ export function FormField<T extends FieldValues>({
   hint,
   children,
   rules,
+  showError = true,
 }: FormFieldProps<T>) {
   if (!control) {
     const fieldState = { error: error ? { message: error } : undefined, isDirty: false, isTouched: false };
@@ -58,15 +60,15 @@ export function FormField<T extends FieldValues>({
           </Label>
         )}
         {children({ field, fieldState })}
-        {(fieldState.error?.message || error) && (
-          <p className="form-error" role="alert">
+        {showError && (fieldState.error?.message || error) && (
+          <p id={`${String(name)}-error`} className="form-error" role="alert">
             <svg className="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
               <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
             </svg>
             {fieldState.error?.message || error}
           </p>
         )}
-        {hint && !fieldState.error?.message && !error && <p className="form-hint">{hint}</p>}
+        {hint && !fieldState.error?.message && !error && <p id={`${String(name)}-hint`} className="form-hint">{hint}</p>}
       </div>
     );
   }
@@ -85,15 +87,15 @@ export function FormField<T extends FieldValues>({
             </Label>
           )}
           {children({ field, fieldState })}
-          {(fieldState.error?.message || error) && (
-            <p className="form-error" role="alert">
+          {showError && (fieldState.error?.message || error) && (
+            <p id={`${String(name)}-error`} className="form-error" role="alert">
               <svg className="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
               </svg>
               {fieldState.error?.message || error}
             </p>
           )}
-          {hint && !fieldState.error?.message && !error && <p className="form-hint">{hint}</p>}
+          {hint && !fieldState.error?.message && !error && <p id={`${String(name)}-hint`} className="form-hint">{hint}</p>}
         </div>
       )}
     />
@@ -140,17 +142,18 @@ export function FormInput<T extends FieldValues>({
   }
 
   return (
-    <FormField name={name} control={control} label={label} hint={hint}>
+    <FormField name={name} control={control} label={label} hint={hint} showError={false}>
       {({ field, fieldState }) => (
         <Input
           type={type}
           {...field}
           {...props}
+          id={String(name)}
           leftIcon={leftIcon}
           rightIcon={rightIcon}
           className={clsx(className)}
           error={fieldState.error?.message as string}
-          aria-invalid={fieldState.isTouched && !!fieldState.error}
+          aria-invalid={!!fieldState.error}
           aria-describedby={fieldState.error ? `${String(name)}-error` : hint ? `${String(name)}-hint` : undefined}
         />
       )}
@@ -187,15 +190,17 @@ export function FormTextarea<T extends FieldValues>({
   }
 
   return (
-    <FormField name={name} control={control} label={label} hint={hint}>
+    <FormField name={name} control={control} label={label} hint={hint} showError={false}>
       {({ field, fieldState }) => (
         <Textarea
           {...field}
           {...props}
+          id={String(name)}
           rows={rows}
           className={clsx(className)}
           error={fieldState.error?.message as string}
-          aria-invalid={fieldState.isTouched && !!fieldState.error}
+          aria-invalid={!!fieldState.error}
+          aria-describedby={fieldState.error ? `${String(name)}-error` : hint ? `${String(name)}-hint` : undefined}
         />
       )}
     </FormField>
@@ -231,15 +236,16 @@ export function FormSelect<T extends FieldValues>({
   }
 
   return (
-    <FormField name={name} control={control} label={label} hint={hint}>
+    <FormField name={name} control={control} label={label} hint={hint} showError={false}>
       {({ field, fieldState }) => (
         <Select
           {...field}
+          id={String(name)}
           options={options}
           placeholder={placeholder}
           className={clsx(className)}
           error={fieldState.error?.message as string}
-          aria-invalid={fieldState.isTouched && !!fieldState.error}
+          aria-invalid={!!fieldState.error}
         />
       )}
     </FormField>
@@ -259,7 +265,7 @@ export function FormCheckbox<T extends FieldValues>({ name, control, label, desc
   }
 
   return (
-    <FormField name={name} control={control}>
+    <FormField name={name} control={control} showError={false}>
       {({ field, fieldState }) => (
         <Checkbox
           {...field}
@@ -291,11 +297,13 @@ export function FormSwitch<T extends FieldValues>({ name, control, label, descri
       {({ field, fieldState }) => (
         <Switch
           {...field}
+          id={String(name)}
           label={label}
           description={description}
           checked={Boolean(field.value)}
           onChange={field.onChange}
-          error={fieldState.error?.message as string}
+          aria-invalid={!!fieldState.error}
+          aria-describedby={fieldState.error ? `${String(name)}-error` : undefined}
         />
       )}
     </FormField>
@@ -324,7 +332,7 @@ export function FormRadioGroup<T extends FieldValues>({
   }
 
   return (
-    <FormField name={name} control={control} label={label} hint={hint}>
+    <FormField name={name} control={control} label={label} hint={hint} showError={false}>
       {({ field, fieldState }) => (
         <RadioGroup
           label={label}
@@ -356,7 +364,7 @@ interface FormFileInputProps<T extends FieldValues> {
 
 export function FormFileInput<T extends FieldValues>({ name, control, label, hint, accept, multiple, preview = true, children }: FormFileInputProps<T>) {
   return (
-    <FormField name={name} control={control} label={label} hint={hint}>
+    <FormField name={name} control={control} label={label} hint={hint} showError={Boolean(children)}>
       {({ field, fieldState }) => {
         if (children) {
           return children({ field, fieldState });

@@ -92,6 +92,11 @@ export function Modal({
 }: ModalProps) {
     const modalRef = React.useRef<HTMLDivElement>(null);
     const previousActiveElement = React.useRef<HTMLElement | null>(null);
+    const onCloseRef = React.useRef(onClose);
+    useEffect(() => {
+      onCloseRef.current = onClose;
+    }, [onClose]);
+    const closeModal = useCallback(() => onCloseRef.current(), []);
     const { registerModal, unregisterModal } = useModalContext();
 
     const modalId = React.useId();
@@ -102,7 +107,7 @@ export function Modal({
 
       const handleKeyDown = (e: KeyboardEvent) => {
         if (e.key === 'Escape' && closeOnEscape) {
-          onClose();
+          closeModal();
         }
         // Trap focus
         if (e.key === 'Tab' && modalRef.current) {
@@ -125,22 +130,24 @@ export function Modal({
       document.addEventListener('keydown', handleKeyDown);
       previousActiveElement.current = document.activeElement as HTMLElement;
 
-      // Focus first focusable element
+      // Respect an autofocus element inside the dialog; otherwise focus the first control.
       setTimeout(() => {
-        const focusable = modalRef.current?.querySelector<HTMLElement>(
+        const modal = modalRef.current;
+        if (!modal || modal.contains(document.activeElement)) return;
+        const focusable = modal.querySelector<HTMLElement>(
           'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
         );
         focusable?.focus();
       }, 0);
 
-      registerModal(modalId, onClose);
+      registerModal(modalId, closeModal);
 
       return () => {
         document.removeEventListener('keydown', handleKeyDown);
         unregisterModal(modalId);
         previousActiveElement.current?.focus();
       };
-    }, [isOpen, closeOnEscape, onClose, registerModal, unregisterModal, modalId]);
+    }, [isOpen, closeOnEscape, closeModal, registerModal, unregisterModal, modalId]);
 
     if (!isOpen) return null;
 
@@ -167,7 +174,7 @@ export function Modal({
           onClick={e => e.stopPropagation()}
         >
           {(title || showCloseButton) && (
-            <div className="modal-header">
+            <div className="modal-header flex-shrink-0">
               <div>
                 {title && <h2 id="modal-title" className="text-heading-lg font-medium">{title}</h2>}
                 {description && <p id="modal-description" className="text-body-sm text-text-muted mt-1">{description}</p>}
@@ -185,9 +192,9 @@ export function Modal({
               )}
             </div>
           )}
-          <div className="modal-body">{children}</div>
+          <div className="modal-body min-h-0 flex-1" tabIndex={0}>{children}</div>
           {footer && (
-            <div className="modal-footer">{footer}</div>
+            <div className="modal-footer flex-shrink-0">{footer}</div>
           )}
         </div>
       </div>

@@ -32,7 +32,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         )}
         <div className="relative">
           {leftIcon && (
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-text-muted">
+            <div className="absolute left-0 top-1/2 -translate-y-1/2 pl-3 flex items-center pointer-events-none text-text-muted">
               {leftIcon}
             </div>
           )}
@@ -51,7 +51,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             {...props}
           />
           {rightIcon && (
-            <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-text-muted">
+            <div className="absolute right-0 top-1/2 -translate-y-1/2 pr-3 flex items-center pointer-events-auto text-text-muted">
               {rightIcon}
             </div>
           )}
@@ -180,7 +180,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
               </option>
             ))}
           </select>
-          <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-text-muted">
+          <div className="absolute right-0 top-1/2 -translate-y-1/2 pr-3 flex items-center pointer-events-none text-text-muted">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
             </svg>

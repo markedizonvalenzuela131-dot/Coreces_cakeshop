@@ -2,7 +2,7 @@
 // SweetCrumb Bakery - Card Components
 // ============================================================================
 
-import React, { forwardRef, HTMLAttributes } from 'react';
+import React, { forwardRef, HTMLAttributes, useId } from 'react';
 import { clsx } from 'clsx';
 
 // -----------------------------------------------------------------------------
@@ -17,10 +17,10 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
 export const Card = forwardRef<HTMLDivElement, CardProps>(
   ({ variant = 'default', padding = 'md', className, children, ...props }, ref) => {
     const variantStyles = {
-      default: 'bg-white rounded-xl border border-border shadow-card',
-      hover: 'bg-white rounded-xl border border-border shadow-card hover:shadow-elevated hover:-translate-y-1 transition-all duration-normal',
-      outlined: 'bg-white rounded-xl border-2 border-border-strong',
-      elevated: 'bg-white rounded-xl border border-border shadow-elevated',
+      default: 'bg-white rounded-2xl border border-border shadow-card',
+      hover: 'bg-white rounded-2xl border border-border shadow-card hover:shadow-elevated hover:-translate-y-1 transition-all duration-normal',
+      outlined: 'bg-white rounded-2xl border border-border-strong',
+      elevated: 'bg-white rounded-2xl border border-border shadow-elevated',
     };
 
     const paddingStyles = {
@@ -122,7 +122,7 @@ CardFooter.displayName = 'CardFooter';
 // -----------------------------------------------------------------------------
 
 import type { CakeProductWithCategory, ProductCardData } from '@/types';
-import { formatCurrency } from '@/types';
+import { formatCurrency } from '@/lib/utils';
 import { Button } from './Button';
 
 interface ProductCardProps {
@@ -195,7 +195,7 @@ export function ProductCard({
 
   if (variant === 'featured') {
     return (
-      <article className={clsx('card-hover overflow-hidden', className)}>
+      <article className={clsx('card-hover flex h-full min-w-0 flex-col overflow-hidden', className)}>
         <div className="relative aspect-[4/3] overflow-hidden">
           <img
             src={imageUrl}
@@ -212,14 +212,14 @@ export function ProductCard({
             <span className="badge badge-primary">{categoryName}</span>
           </div>
         </div>
-        <div className="p-5 flex flex-col flex-1">
-          <h3 className="text-heading-sm font-medium text-text-primary line-clamp-1">{product.productName}</h3>
+          <div className="flex flex-1 flex-col p-5">
+            <h3 className="min-h-[3rem] line-clamp-2 text-heading-sm font-medium leading-6 text-text-primary">{product.productName}</h3>
           <p className="text-body-sm text-text-muted mt-1 line-clamp-2 flex-1">{product.description}</p>
-          <div className="flex items-center justify-between mt-4 pt-4 border-t border-border">
-            <span className="text-heading-lg font-semibold text-primary">{formatCurrency(product.price)}</span>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+              <span className="text-heading-md font-semibold text-primary sm:text-heading-lg">{formatCurrency(product.price)}</span>
             {showActions && isAvailable && (
-              <Button size="sm" onClick={() => onAddToCart?.(product)} className="w-full sm:w-auto">
-                Add to Cart
+                <Button size="sm" onClick={() => onAddToCart?.(product)} className="w-full whitespace-nowrap sm:w-auto">
+                  Add to cart
               </Button>
             )}
           </div>
@@ -300,7 +300,7 @@ export function StatCard({ title, value, change, changeType = 'neutral', icon, t
       </div>
       {trend && trend.length > 0 && (
         <div className="mt-4 h-16" aria-hidden="true">
-          <SimpleSparkline data={trend} color={changeType === 'increase' ? '#3D6B3D' : changeType === 'decrease' ? '#C02447' : '#EC7A4E'} />
+          <SimpleSparkline data={trend} color={changeType === 'increase' ? '#3D6B3D' : changeType === 'decrease' ? '#B8545C' : '#8B5E52'} />
         </div>
       )}
     </Card>
@@ -309,26 +309,28 @@ export function StatCard({ title, value, change, changeType = 'neutral', icon, t
 
 // Simple sparkline component
 function SimpleSparkline({ data, color }: { data: Array<{ x: string; y: number }>; color: string }) {
+  const gradientId = `dashboard-sparkline-${useId().replace(/:/g, '')}`;
+  const maxY = Math.max(...data.map(point => point.y));
+  const minY = Math.min(...data.map(point => point.y));
+  const range = maxY - minY || 1;
   const points = data.map((point, index) => {
-    const x = (index / (data.length - 1)) * 100;
-    const maxY = Math.max(...data.map(d => d.y));
-    const minY = Math.min(...data.map(d => d.y));
-    const range = maxY - minY || 1;
-    const y = 100 - ((point.y - minY) / range) * 80 + 10; // 10% padding top/bottom
-    return `${x}%,${y}%`;
+    const x = data.length === 1 ? 50 : (index / (data.length - 1)) * 100;
+    const y = 90 - ((point.y - minY) / range) * 80;
+    return `${x},${y}`;
   }).join(' ');
+  const baselineX = data.length === 1 ? 50 : 100;
 
   return (
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-full" aria-hidden="true">
       <defs>
-        <linearGradient id="sparkline-gradient" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={color} stopOpacity="0.3" />
           <stop offset="100%" stopColor={color} stopOpacity="0" />
         </linearGradient>
       </defs>
       <path
-        d={`M${points} L${points.split(' ').pop()} 100% L0% 100% Z`}
-        fill="url(#sparkline-gradient)"
+        d={`M${points} L${baselineX},100 L0,100 Z`}
+        fill={`url(#${gradientId})`}
         stroke={color}
         strokeWidth="2"
         fillOpacity="0.6"

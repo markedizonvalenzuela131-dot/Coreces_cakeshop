@@ -391,7 +391,6 @@ export function PieChartComponent({
           cy="50%"
           innerRadius={innerRadius}
           outerRadius={outerRadius}
-          fill="#8884d8"
           paddingAngle={2}
           dataKey="value"
           nameKey="name"

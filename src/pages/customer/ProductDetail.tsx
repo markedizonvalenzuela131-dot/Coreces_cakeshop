@@ -2,16 +2,19 @@
 // SweetCrumb Bakery - Product Detail Page (Refactored)
 // ============================================================================
 
-import React, { useState } from 'react';
-import { useParams, Link, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Star, Heart, Share2, Truck, Shield, RotateCcw, Minus, Plus, Loader2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { useParams, Link, useSearchParams, useNavigate } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, Star, Heart, Share2, Truck, Shield, RotateCcw, Minus, Plus, Loader2, Check } from 'lucide-react';
 import { Button, Input, Badge, AvailabilityBadge, Tabs, TabPanels, TabPanel, Breadcrumb, Modal, Card, StatusBadge } from '@/components/ui';
 import { formatCurrency, formatDate, cn } from '@/lib/utils';
 import { clsx } from 'clsx';
-import { containerPage } from '@/styles';
 import { useProducts } from '@/hooks';
 import { ProductCard } from '@/components/products';
 import { EmptyState } from '@/components/common';
+import { useCart } from '@/context';
+import { useFavorites } from '@/context';
+import { useRecentlyViewed } from '@/context';
+import { toast } from '@/context';
 
 // -----------------------------------------------------------------------------
 // Product Detail Page
@@ -20,16 +23,28 @@ import { EmptyState } from '@/components/common';
 export function ProductDetail() {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [quantity, setQuantity] = useState(1);
   const [imageZoom, setImageZoom] = useState(false);
   const [addedToCart, setAddedToCart] = useState(false);
   const [activeTab, setActiveTab] = useState<'description' | 'specs' | 'reviews'>('description');
 
   const { products, getProductById } = useProducts();
+  const { addItem } = useCart();
+  const { toggleFavorite, isFavorite } = useFavorites();
+  const { addToRecentlyViewed } = useRecentlyViewed();
 
   // Get product by ID
   const product = getProductById(id || '');
+
+  // Track recently viewed
+  React.useEffect(() => {
+    if (product) {
+      addToRecentlyViewed(product);
+    }
+  }, [product, addToRecentlyViewed]);
   const isAvailable = product?.availabilityStatus === 'Available';
+  const isFav = product ? isFavorite(product.productId) : false;
 
   // Mock data for features not in the core type
   const avgRating = 4.5;
@@ -49,9 +64,15 @@ export function ProductDetail() {
 
   const handleAddToCart = () => {
     if (!isAvailable || !product) return;
-    // Add to cart logic here
+    addItem(product, quantity);
     setAddedToCart(true);
     setTimeout(() => setAddedToCart(false), 3000);
+  };
+
+  const handleViewDetails = (relatedProduct: typeof product) => {
+    if (relatedProduct) {
+      navigate(`/product/${relatedProduct.productId}`);
+    }
   };
 
   const handleQuantityChange = (delta: number) => {
@@ -69,9 +90,15 @@ export function ProductDetail() {
       } catch (err) {
         // User cancelled
       }
+    } else if (navigator.clipboard) {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        toast.success('Link copied to clipboard');
+      } catch {
+        toast.error('Could not copy the product link');
+      }
     } else {
-      navigator.clipboard.writeText(window.location.href);
-      alert('Link copied to clipboard!');
+      toast.error('Sharing is not supported by this browser');
     }
   };
 
@@ -152,8 +179,14 @@ export function ProductDetail() {
                 <Button variant="ghost" size="icon" onClick={handleShare} aria-label="Share">
                   <Share2 className="w-5 h-5" />
                 </Button>
-                <Button variant="ghost" size="icon" aria-label="Add to favorites">
-                  <Heart className="w-5 h-5" />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => product && toggleFavorite(product)}
+                  aria-label={isFav ? 'Remove from favorites' : 'Add to favorites'}
+                  className={isFav ? 'text-primary' : ''}
+                >
+                  <Heart className={clsx('w-5 h-5', isFav ? 'fill-primary text-primary' : '')} fill={isFav ? 'currentColor' : 'none'} />
                 </Button>
               </div>
             </div>
@@ -197,10 +230,21 @@ export function ProductDetail() {
                 disabled={!isAvailable}
                 rightIcon={addedToCart ? <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg> : undefined}
               >
-                {addedToCart ? 'Added to Cart!' : isAvailable ? 'Add to Cart' : 'Out of Stock'}
+                {addedToCart ? (
+                      <>
+                        <Check className="w-5 h-5 mr-2" /> Added to Cart!
+                      </>
+                    ) : isAvailable ? 'Add to Cart' : 'Out of Stock'}
               </Button>
-              <Button variant="outline" size="lg" className="sm:w-auto">
-                <Heart className="w-5 h-5 mr-1" /> Save
+              <Button
+                variant="outline"
+                size="lg"
+                className={clsx('sm:w-auto', isFav ? 'border-primary text-primary' : '')}
+                onClick={() => product && toggleFavorite(product)}
+                aria-label={isFav ? 'Remove from favorites' : 'Add to favorites'}
+              >
+                <Heart className={clsx('w-5 h-5 mr-1', isFav ? 'fill-primary text-primary' : '')} fill={isFav ? 'currentColor' : 'none'} />
+                {isFav ? 'Saved' : 'Save'}
               </Button>
             </div>
 
@@ -363,7 +407,8 @@ export function ProductDetail() {
                   key={relatedProduct.productId}
                   product={relatedProduct}
                   variant="featured"
-                  onAddToCart={() => {}}
+                  onAddToCart={(p) => addItem(p, 1)}
+                  onViewDetails={() => handleViewDetails(relatedProduct)}
                 />
               ))}
           </div>

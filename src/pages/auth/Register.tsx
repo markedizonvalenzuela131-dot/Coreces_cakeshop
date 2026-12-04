@@ -1,9 +1,9 @@
 // ============================================================================
-// SweetCrumb Bakery - Register Page
+// CorecesCake Bakery - Register Page
 // ============================================================================
 
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, Mail, Lock, User, AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
 import { Button, Input, Alert, Card, Badge } from '@/components/ui';
 import { FormField, FormInput, FormActions, FormLayout, FormSection } from '@/components/forms';
@@ -19,12 +19,14 @@ import { containerPage } from '@/styles';
 // -----------------------------------------------------------------------------
 
 const registerSchema = z.object({
-  firstName: z.string().min(1, 'First name is required'),
-  lastName: z.string().min(1, 'Last name is required'),
-  email: z.string().email('Invalid email address'),
-  phone: z.string().min(10, 'Phone number must be at least 10 digits'),
-  address: z.string().min(1, 'Address is required'),
-  username: z.string().min(3, 'Username must be at least 3 characters').max(20, 'Username must be at most 20 characters'),
+  firstName: z.string().trim().min(1, 'First name is required'),
+  lastName: z.string().trim().min(1, 'Last name is required'),
+  email: z.string().trim().email('Invalid email address').toLowerCase(),
+  phone: z.string().trim().min(10, 'Phone number must be at least 10 digits'),
+  address: z.string().trim().min(1, 'Address is required'),
+  username: z.string().trim().min(3, 'Username must be at least 3 characters')
+    .max(20, 'Username must be at most 20 characters')
+    .regex(/^[A-Za-z0-9._-]+$/, 'Use only letters, numbers, periods, underscores, or hyphens'),
   password: z.string().min(8, 'Password must be at least 8 characters')
     .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
     .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
@@ -56,7 +58,7 @@ function PasswordStrength({ password }: { password: string }) {
     setStrength(score);
   }, [password]);
 
-  const labels = ['Very Weak', 'Weak', 'Fair', 'Good', 'Strong'];
+  const labels = ['Very Weak', 'Weak', 'Fair', 'Good', 'Strong', 'Very Strong'];
   const colors = ['bg-rose-500', 'bg-rose-400', 'bg-warm-500', 'bg-sage-400', 'bg-sage-600'];
 
   if (!password) return null;
@@ -85,6 +87,7 @@ function PasswordStrength({ password }: { password: string }) {
 
 export function Register() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { register: registerUser, isLoading: authLoading } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -123,9 +126,16 @@ export function Register() {
         confirmPassword: data.confirmPassword,
       });
       setSuccess(true);
-      setTimeout(() => navigate('/catalog'), 2000);
+      const redirect = searchParams.get('redirect');
+      const destination = redirect &&
+        redirect.startsWith('/') &&
+        !redirect.startsWith('//') &&
+        !redirect.startsWith('/admin')
+        ? redirect
+        : '/catalog';
+      setTimeout(() => navigate(destination, { replace: true }), 2000);
     } catch (err) {
-      setError('Registration failed. Please try again.');
+      setError(err instanceof Error ? err.message : 'Registration failed. Please try again.');
     }
   };
 
@@ -138,7 +148,7 @@ export function Register() {
               <CheckCircle className="w-10 h-10 text-sage-600" />
             </div>
             <h1 className="text-display-md font-display font-medium text-charcoal-900">Account Created!</h1>
-            <p className="text-body text-text-muted">Welcome to SweetCrumb, {form.getValues('firstName')}!</p>
+            <p className="text-body text-text-muted">Welcome to CorecesCake, {form.getValues('firstName')}!</p>
             <Alert variant="success">
               Your account has been created successfully. Redirecting to catalog...
             </Alert>
@@ -161,7 +171,7 @@ export function Register() {
             </div>
           </Link>
           <h1 className="text-display-md font-display font-medium text-charcoal-900">Create Your Account</h1>
-          <p className="text-body text-text-muted mt-2">Join SweetCrumb and start ordering delicious cakes</p>
+          <p className="text-body text-text-muted mt-2">Join CorecesCake and start ordering delicious cakes</p>
         </div>
 
         {/* Register Card */}
@@ -243,7 +253,9 @@ export function Register() {
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          className="text-text-muted hover:text-text-primary"
+                          className="rounded p-1 text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          aria-pressed={showPassword}
                         >
                           {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                         </button>
@@ -270,7 +282,9 @@ export function Register() {
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        className="text-text-muted hover:text-text-primary"
+                        className="rounded p-1 text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                        aria-pressed={showConfirmPassword}
                       >
                         {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                       </button>

@@ -6,6 +6,22 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { Cart, CartItemWithProduct, CakeProduct } from '@/types';
+import { getAuthToken } from '@/services/api';
+import { getCollection, saveCollection } from '@/services/collectionService';
+import { toast } from 'sonner';
+
+// Polyfill for crypto.randomUUID() for older browsers
+function generateId(): string {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  // Fallback for older browsers / non-secure contexts
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    const v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
 
 // -----------------------------------------------------------------------------
 // Cart Store
@@ -14,6 +30,7 @@ import type { Cart, CartItemWithProduct, CakeProduct } from '@/types';
 interface CartState {
   cart: Cart | null;
   items: CartItemWithProduct[];
+  lastAdded: { product: CakeProduct; quantity: number } | null;
   isLoading: boolean;
   error: string | null;
 
@@ -25,6 +42,7 @@ interface CartState {
   setCart: (cart: Cart | null) => void;
   setItems: (items: CartItemWithProduct[]) => void;
   addItem: (product: CakeProduct, quantity?: number) => void;
+  dismissAddedItem: () => void;
   updateQuantity: (cartItemId: string, quantity: number) => void;
   removeItem: (cartItemId: string) => void;
   clearCart: () => void;
@@ -33,47 +51,82 @@ interface CartState {
   syncWithServer: () => Promise<void>;
 }
 
+function getCartTotals(items: CartItemWithProduct[]) {
+  return {
+    itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
+    subtotal: items.reduce(
+      (sum, item) => sum + (item.product?.price ?? 0) * item.quantity,
+      0
+    ),
+  };
+}
+
+function persistCartItems(items: CartItemWithProduct[]): void {
+  if (!getAuthToken()) return;
+  void saveCollection('cart', items).catch(error => {
+    console.error('Failed to sync cart with MySQL:', error);
+    // Check if error is due to token expiry (401) - check response status instead of message
+    const is401 = error?.response?.status === 401 || error?.status === 401;
+    if (is401) {
+      // Token expired during save - clear auth and let auth context handle refresh
+      toast.error('Your session expired. Please sign in again to sync your cart.');
+      // The auth context will handle token refresh and re-sync
+    } else {
+      toast.error('Cart is saved on this device but could not be synced to MySQL.');
+    }
+  });
+}
+
 export const useCartStore = create<CartState>()(
   persist(
     (set, get) => ({
       cart: null,
       items: [],
+      lastAdded: null,
       isLoading: false,
       error: null,
-
-      get itemCount() {
-        return get().items.reduce((sum, item) => sum + item.quantity, 0);
-      },
-
-      get subtotal() {
-        return get().items.reduce((sum, item) => sum + item.subtotalCalculation, 0);
-      },
+      itemCount: 0,
+      subtotal: 0,
 
       setCart: (cart) => set({ cart }),
 
-      setItems: (items) => set({ items }),
+      setItems: (items) => set({ items, ...getCartTotals(items) }),
 
       addItem: (product, quantity = 1) => {
+        if (product.availabilityStatus !== 'Available' || !Number.isFinite(quantity) || quantity < 1) {
+          return;
+        }
+        const requestedQuantity = Math.min(Math.floor(quantity), 20);
         const { items } = get();
         const existingItem = items.find(item => item.productId === product.productId);
+        const quantityToAdd = existingItem
+          ? Math.min(requestedQuantity, 20 - existingItem.quantity)
+          : requestedQuantity;
+
+        if (quantityToAdd <= 0) {
+          return;
+        }
 
         if (existingItem) {
-          // Update quantity of existing item
-          const newQuantity = existingItem.quantity + quantity;
+          const newQuantity = existingItem.quantity + quantityToAdd;
           get().updateQuantity(existingItem.cartItemId, newQuantity);
         } else {
-          // Add new item
           const newItem: CartItemWithProduct = {
-            cartItemId: `temp-${Date.now()}`,
+            cartItemId: `temp-${generateId()}`,
             cartId: get().cart?.cartId || 'temp-cart',
             productId: product.productId,
-            quantity,
-            subtotalCalculation: product.price * quantity,
+            quantity: quantityToAdd,
+            subtotalCalculation: product.price * quantityToAdd,
             product,
           };
-          set({ items: [...items, newItem] });
+          const updatedItems = [...items, newItem];
+          set({ items: updatedItems, ...getCartTotals(updatedItems) });
+          persistCartItems(updatedItems);
         }
+        set({ lastAdded: { product, quantity: quantityToAdd } });
       },
+
+      dismissAddedItem: () => set({ lastAdded: null }),
 
       updateQuantity: (cartItemId, quantity) => {
         if (quantity <= 0) {
@@ -93,26 +146,51 @@ export const useCartStore = create<CartState>()(
           }
           return item;
         });
-        set({ items: updatedItems });
+        set({ items: updatedItems, ...getCartTotals(updatedItems) });
+        persistCartItems(updatedItems);
       },
 
       removeItem: (cartItemId) => {
         const { items } = get();
-        set({ items: items.filter(item => item.cartItemId !== cartItemId) });
+        const updatedItems = items.filter(item => item.cartItemId !== cartItemId);
+        set({ items: updatedItems, ...getCartTotals(updatedItems) });
+        persistCartItems(updatedItems);
       },
 
-      clearCart: () => set({ items: [], cart: null }),
+      clearCart: () => {
+        set({ items: [], itemCount: 0, subtotal: 0, cart: null, lastAdded: null });
+        persistCartItems([]);
+      },
 
       setLoading: (isLoading) => set({ isLoading }),
 
       setError: (error) => set({ error }),
 
       syncWithServer: async () => {
-        // TODO: Implement server sync
-        // const { cart, items } = get();
-        // if (cart) {
-        //   await api.cart.sync(cart.cartId, items);
-        // }
+        if (!getAuthToken()) return;
+        const remoteItems = await getCollection<CartItemWithProduct>('cart');
+        const localItems = get().items;
+
+        if (remoteItems.length) {
+          // Merge remote and local items: prefer remote for conflicts, but keep local additions
+          const mergedItems = [...remoteItems];
+          for (const localItem of localItems) {
+            const existingIndex = mergedItems.findIndex(r => r.productId === localItem.productId);
+            if (existingIndex >= 0) {
+              // Conflict: remote has this product - keep remote (server is source of truth)
+              // But could add logic to merge quantities if needed
+            } else {
+              // Local item not on server - add it
+              mergedItems.push(localItem);
+            }
+          }
+          get().setItems(mergedItems);
+          // Persist merged result to server
+          await saveCollection('cart', mergedItems);
+          return;
+        }
+        // No remote items - push local items to server
+        await saveCollection('cart', localItems);
       },
     }),
     {
@@ -121,7 +199,24 @@ export const useCartStore = create<CartState>()(
       partialize: (state) => ({
         items: state.items,
         cart: state.cart,
+        itemCount: state.itemCount,
+        subtotal: state.subtotal,
       }),
+      onRehydrateStorage: () => (state, error) => {
+        if (error) {
+          console.error('Failed to rehydrate cart from localStorage:', error);
+          return;
+        }
+        if (state) {
+          // Rehydration: items may lack full product objects, so recalculate totals safely
+          // Only recalculate if items have product data; otherwise use persisted totals
+          const hasProductData = state.items.every(item => item.product?.price != null);
+          if (hasProductData) {
+            state.setItems(state.items);
+          }
+          // If no product data, keep persisted itemCount and subtotal (already restored by persist)
+        }
+      },
     }
   )
 );
@@ -131,6 +226,7 @@ export const useCartStore = create<CartState>()(
 // -----------------------------------------------------------------------------
 
 import { createContext, useContext, type ReactNode } from 'react';
+import { useEffect } from 'react';
 
 interface CartContextValue {
   cart: Cart | null;
@@ -140,6 +236,8 @@ interface CartContextValue {
   isLoading: boolean;
   error: string | null;
   addItem: (product: CakeProduct, quantity?: number) => void;
+  lastAdded: { product: CakeProduct; quantity: number } | null;
+  dismissAddedItem: () => void;
   updateQuantity: (cartItemId: string, quantity: number) => void;
   removeItem: (cartItemId: string) => void;
   clearCart: () => void;
@@ -156,10 +254,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
     isLoading,
     error,
     addItem,
+    lastAdded,
+    dismissAddedItem,
     updateQuantity,
     removeItem,
     clearCart,
   } = useCartStore();
+
+  useEffect(() => {
+    const sync = () => {
+      void useCartStore.getState().syncWithServer().catch(error => {
+        console.error('Failed to load the signed-in customer cart:', error);
+        toast.error('Could not sync your cart with MySQL.');
+      });
+    };
+    if (getAuthToken()) sync();
+    window.addEventListener('corecescake:auth-updated', sync);
+    return () => window.removeEventListener('corecescake:auth-updated', sync);
+  }, []);
 
   const value: CartContextValue = {
     cart,
@@ -169,6 +281,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     isLoading,
     error,
     addItem,
+    lastAdded,
+    dismissAddedItem,
     updateQuantity,
     removeItem,
     clearCart,

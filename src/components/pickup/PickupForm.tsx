@@ -10,13 +10,16 @@ import { Modal } from '@/components/ui';
 import { Button } from '@/components/ui';
 import { Input } from '@/components/ui';
 import { Select } from '@/components/ui';
-import { cn } from '@/lib/utils';
+import { cn, toLocalDateInputValue } from '@/lib/utils';
 import type { PickupScheduleRecord, TimeSlot } from '@/data/mockData.types';
 
 const pickupSchema = z.object({
   preferredDate: z.string().min(1, 'Date is required'),
   preferredTime: z.string().min(1, 'Time slot is required'),
-  availabilityFlag: z.string().transform(val => val === 'true').default('true'),
+  availabilityFlag: z.preprocess(
+    value => typeof value === 'string' ? value === 'true' : value,
+    z.boolean()
+  ),
   maxOrders: z.number().int().min(1, 'Maximum orders must be at least 1').max(50, 'Maximum orders cannot exceed 50'),
   notes: z.string().max(200, 'Notes must be less than 200 characters').optional(),
 });
@@ -96,7 +99,7 @@ export function PickupForm({
             id="preferredDate"
             type="date"
             {...register('preferredDate')}
-            min={new Date().toISOString().split('T')[0]}
+            min={toLocalDateInputValue()}
             error={errors.preferredDate?.message}
           />
         </div>
@@ -168,11 +171,34 @@ const bulkPickupSchema = z.object({
   endDate: z.string().min(1, 'End date is required'),
   timeSlots: z.array(z.string()).min(1, 'Select at least one time slot'),
   maxOrders: z.number().int().min(1).max(50).default(5),
-  availabilityFlag: z.string().transform(val => val === 'true').default('true'),
+  availabilityFlag: z.preprocess(
+    value => typeof value === 'string' ? value === 'true' : value,
+    z.boolean()
+  ),
   notes: z.string().max(200).optional(),
+}).superRefine(({ startDate, endDate }, context) => {
+  const start = Date.parse(startDate);
+  const end = Date.parse(endDate);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return;
+
+  if (end < start) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['endDate'], message: 'End date must be on or after start date' });
+  } else if ((end - start) / (24 * 60 * 60 * 1000) > 365) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['endDate'], message: 'Choose a date range of one year or less' });
+  }
 });
 
 export type BulkPickupFormData = z.infer<typeof bulkPickupSchema>;
+
+function getBulkDateDefaults() {
+  const start = new Date();
+  const end = new Date(start);
+  end.setDate(end.getDate() + 7);
+  return {
+    startDate: toLocalDateInputValue(start),
+    endDate: toLocalDateInputValue(end),
+  };
+}
 
 interface BulkPickupFormProps {
   isOpen: boolean;
@@ -198,8 +224,7 @@ export function BulkPickupForm({
   } = useForm<BulkPickupFormData>({
     resolver: zodResolver(bulkPickupSchema),
     defaultValues: {
-      startDate: new Date().toISOString().split('T')[0],
-      endDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      ...getBulkDateDefaults(),
       timeSlots: [],
       maxOrders: 5,
       availabilityFlag: true,
@@ -208,7 +233,7 @@ export function BulkPickupForm({
     mode: 'onChange',
   });
 
-  const selectedTimeSlots = watch('timeSlots');
+  const selectedTimeSlots = watch('timeSlots') ?? [];
 
   const onFormSubmit = async (data: BulkPickupFormData) => {
     await onSubmit(data);
@@ -217,7 +242,7 @@ export function BulkPickupForm({
   React.useEffect(() => {
     if (isOpen) {
       reset({
-        startDate: new Date().toISOString().split('T')[0],
+        startDate: toLocalDateInputValue(),
         endDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
         timeSlots: [],
         maxOrders: 5,
@@ -251,7 +276,7 @@ export function BulkPickupForm({
               id="startDate"
               type="date"
               {...register('startDate')}
-              min={new Date().toISOString().split('T')[0]}
+              min={toLocalDateInputValue()}
               error={errors.startDate?.message}
             />
           </div>
@@ -264,7 +289,7 @@ export function BulkPickupForm({
               id="endDate"
               type="date"
               {...register('endDate')}
-              min={watch('startDate') || new Date().toISOString().split('T')[0]}
+              min={watch('startDate') || toLocalDateInputValue()}
               error={errors.endDate?.message}
             />
           </div>
@@ -358,8 +383,9 @@ export function BulkPickupForm({
 
 function calculateSlotCount(startDate: string, endDate: string, timeSlotCount: number): number {
   if (!startDate || !endDate || timeSlotCount === 0) return 0;
-  const start = new Date(startDate);
-  const end = new Date(endDate);
-  const days = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+  const start = Date.parse(startDate);
+  const end = Date.parse(endDate);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return 0;
+  const days = Math.floor((end - start) / (24 * 60 * 60 * 1000)) + 1;
   return days * timeSlotCount;
 }

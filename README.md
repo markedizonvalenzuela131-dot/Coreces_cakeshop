@@ -1,4 +1,4 @@
-# SweetCrumb Bakery - Cake Ordering System
+# CorecesCake - Cake Ordering System
 
 A modern, full-featured cake ordering system built with React 18, TypeScript, Tailwind CSS, and ShadCN-inspired components.
 
@@ -110,20 +110,74 @@ src/
 - 🎭 **Animations**: Smooth transitions, reduced motion support
 - 📦 **Code Splitting**: Lazy-loaded pages with Suspense boundaries
 
-## 🗄️ Database Integration
+## Local MySQL Setup
 
-The project includes a complete database abstraction layer in `src/database/`:
+The React app connects to MySQL through the Node API in `server/`. Do not put
+MySQL credentials in Vite variables or browser code.
 
-- **Adapters**: Interface for PostgreSQL, MySQL, SQLite, Supabase, Firebase, Prisma, Drizzle
-- **Schemas**: Complete table definitions with relationships, indexes, seed data
-- **Migrations**: Ready-to-run SQL for PostgreSQL, MySQL, SQLite
-- **Repositories**: Type-safe repository pattern for all entities
+1. Start the MySQL 8 service and open MySQL Workbench.
+2. In a Workbench SQL tab, create the local database and a database-scoped API
+   user. Replace the sample password before running this:
 
-To connect your database:
-1. Choose your database type
-2. Implement the `DatabaseAdapter` interface
-3. Configure in `src/config/database.ts`
-4. Create repository implementations in `src/database/repositories/`
+   ```sql
+   CREATE DATABASE corecescake
+     CHARACTER SET utf8mb4
+     COLLATE utf8mb4_unicode_ci;
+
+   CREATE USER 'corecescake_app'@'localhost'
+     IDENTIFIED BY 'replace-with-a-strong-local-password';
+
+   GRANT SELECT, INSERT, UPDATE, DELETE ON corecescake.*
+     TO 'corecescake_app'@'localhost';
+
+   CREATE USER 'corecescake_migrator'@'localhost'
+     IDENTIFIED BY 'replace-with-a-different-strong-password';
+
+   GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES
+     ON corecescake.* TO 'corecescake_migrator'@'localhost';
+   FLUSH PRIVILEGES;
+   ```
+
+3. Copy `server/.env.example` to `server/.env`. Set the database password and
+   use `DB_NAME=corecescake`. Use the app account for API runtime; temporarily
+   use the migrator account in `DB_USER` when running migrations. Set a random
+   `JWT_SECRET` of at least 32 characters. To add an admin, also set
+   `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (at least 12 characters),
+   and `ADMIN_NAME`. Keep `server/.env` private; it is ignored by Git.
+4. Copy `.env.example` to `.env.local` in the project root.
+5. From the project root, run:
+
+   ```powershell
+   npm.cmd install --prefix server
+   npm.cmd run db:migrate
+   npm.cmd run db:seed
+   npm.cmd run db:create-admin
+   ```
+
+   `db:create-admin` is needed only once, after setting the `ADMIN_*` values.
+6. Open two terminals in the project root. Run `npm.cmd run api` in one and
+   `npm.cmd run dev` in the other. Check `http://localhost:3000/api/health` for
+   `{ "database": "connected" }`.
+
+The API persists accounts, products, categories, orders, custom cake requests,
+and admin collections in MySQL. Customer cart and favorites are scoped to the
+signed-in account. Payment processing remains simulated. This API is a local
+development baseline and needs production hardening before public deployment.
+The API uses the normalized relational tables from migrations 002-004 for
+orders, payments, pickup schedules, inventory, promotions, and custom cake
+requests. Legacy JSON records are retained for rollback and audit. Before
+switching an existing database to this API build, take a verified backup,
+apply the migrations, review the backfill dry run, and resolve any reported
+data conflicts:
+
+```powershell
+npm.cmd run db:backfill
+```
+
+See [server/DATABASE.md](./server/DATABASE.md) for table details, migration
+steps, and backup/restore guidance. Apply the backfill only after its dry run
+is clean and the backup has been verified. Browser-local saved addresses are
+imported when each customer next opens their profile.
 
 ## 🛠️ Getting Started
 
@@ -133,26 +187,30 @@ To connect your database:
 
 ### Installation
 
+On Windows PowerShell, use `npm.cmd` instead of `npm` if PowerShell reports that
+`npm.ps1` cannot be loaded because script execution is disabled:
+
 ```bash
 # Install dependencies
-npm install
+npm.cmd install
 
 # Start development server
-npm run dev
+npm.cmd run dev
 
 # Build for production
-npm run build
+npm.cmd run build
 
 # Preview production build
-npm run preview
+npm.cmd run preview
 
 # Lint
-npm run lint
+npm.cmd run lint
 ```
 
-### Demo Credentials
-- **Customer**: `demo` / `demo123`
-- **Admin**: `admin` / `admin123`
+Checkout, custom cake requests, and customer order pages require a signed-in
+customer account. Guests can browse and add items to the cart; signing in or
+registering returns them to the action they requested. Local API authentication
+uses database-backed accounts and should still be hardened before deployment.
 
 ## 📦 Key Dependencies
 
@@ -178,10 +236,11 @@ npm run lint
 3. Export from respective index.ts
 
 ### Extending Database
-1. Add types to `src/types/index.ts`
-2. Update schemas in `src/database/schemas/index.ts`
-3. Create repository in `src/database/repositories/`
-4. Implement adapter methods
+The active database schema and migrations belong to the Node API in `server/`.
+Add a new numbered SQL migration under `server/migrations/`, update the
+backend API/repository, and add tests before applying it to a database. Do not
+add MySQL credentials or direct connections to React code. The old
+`src/database/` adapter/schema files are legacy templates, not the live schema.
 
 ### Theming
 Modify `tailwind.config.js`:
@@ -204,4 +263,4 @@ MIT License - Feel free to use for your bakery business!
 
 ---
 
-Built with ❤️ for SweetCrumb Bakery
+Built with ❤️ for CorecesCake Bakery

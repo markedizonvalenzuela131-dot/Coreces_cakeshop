@@ -2,17 +2,17 @@
 // SweetCrumb Bakery - Catalog Page (Refactored)
 // ============================================================================
 
-import React, { useState, useMemo, useEffect } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
-import { ChevronDown, Filter, X, Grid, List, Loader2 } from 'lucide-react';
-import { Button, Input, Select, Badge, DropdownMenu, type DropdownItem } from '@/components/ui';
+import { useState, useMemo, useEffect } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
+import { X, Grid, List, Search } from 'lucide-react';
+import { Button, Input, Select, Card } from '@/components/ui';
 import { ProductCard } from '@/components/products';
 import { Breadcrumb } from '@/components/ui';
-import { Card } from '@/components/ui';
-import { Section, containerPage } from '@/styles';
-import { formatCurrency, cn } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { useProducts, type ProductFilters } from '@/hooks';
 import { EmptyState } from '@/components/common';
+import { useCart } from '@/context';
+import { useFavorites } from '@/context';
 
 const sortOptions = [
   { value: 'newest', label: 'Newest First' },
@@ -26,9 +26,11 @@ const sortOptions = [
 // -----------------------------------------------------------------------------
 
 export function Catalog() {
+  const navigate = useNavigate();
+  const { addItem } = useCart();
+  const { toggleFavorite, isFavorite } = useFavorites();
   const [searchParams, setSearchParams] = useSearchParams();
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   const {
     paginatedProducts,
@@ -45,11 +47,20 @@ export function Catalog() {
     hasActiveFilters,
   } = useProducts();
 
+  const handleAddToCart = (product: (typeof paginatedProducts)[number]) => {
+    addItem(product, 1);
+  };
+
+  const handleViewDetails = (product: (typeof paginatedProducts)[number]) => {
+    navigate(`/product/${product.productId}`);
+  };
+
   // Parse search params to initialize filters
   const categoryId = searchParams.get('category') || '';
   const search = searchParams.get('search') || '';
   const sort = (searchParams.get('sort') || 'newest') as ProductFilters['sortBy'];
   const availability = searchParams.get('availability') || '';
+  const requestedPage = Number(searchParams.get('page')) || 1;
 
   // Sync URL params with filters
   useEffect(() => {
@@ -59,7 +70,15 @@ export function Catalog() {
       sortBy: sort,
       availability: availability as any,
     });
-  }, [categoryId, search, sort, availability, setFilters]);
+    setPage(requestedPage);
+  }, [categoryId, search, sort, availability, requestedPage, setFilters, setPage]);
+
+  const handleClearFilters = () => {
+    const newParams = new URLSearchParams(searchParams);
+    ['category', 'search', 'sort', 'availability', 'page'].forEach(param => newParams.delete(param));
+    setSearchParams(newParams);
+    clearFilters();
+  };
 
   const handleSearchChange = (value: string) => {
     const newParams = new URLSearchParams(searchParams);
@@ -76,6 +95,10 @@ export function Catalog() {
   };
 
   const handleCategoryChange = (value: string) => {
+    if (value === 'custom') {
+      navigate('/custom-cake');
+      return;
+    }
     const newParams = new URLSearchParams(searchParams);
     if (value) newParams.set('category', value);
     else newParams.delete('category');
@@ -117,136 +140,108 @@ export function Catalog() {
       </div>
 
       <div className="container-page py-8">
-        <div className="flex flex-col lg:flex-row gap-8">
-          {/* Sidebar Filters */}
-          <aside className={cn('lg:w-64 flex-shrink-0', mobileFilterOpen && 'mobile-filter-open')}>
-            {/* Mobile Filter Toggle */}
-            <Button
-              variant="outline"
-              className="lg:hidden w-full justify-between"
-              onClick={() => setMobileFilterOpen(!mobileFilterOpen)}
-            >
-              <Filter className="w-4 h-4 mr-2" />
-              Filters
-              {hasActiveFilters && <Badge variant="primary" size="sm">{[filters.category, filters.search, filters.availability].filter(Boolean).length}</Badge>}
-            </Button>
+        <div>
+          {/* Main Content */}
+          <main className="flex-1 min-w-0">
+            {/* Catalog Header */}
+            <div className="mb-6">
+              <h1 className="text-display-md font-display font-medium text-charcoal-900">
+                {activeCategory?.categoryName || 'All Products'}
+              </h1>
+              <p className="text-body text-text-muted mt-1">
+                {totalCount} product{totalCount !== 1 ? 's' : ''} found
+              </p>
+            </div>
 
-            <div className={cn('hidden lg:block space-y-6', mobileFilterOpen && 'lg:hidden fixed inset-0 z-40 bg-white lg:static')}>
-              {/* Search */}
-              <div>
-                <label className="label">Search</label>
-                <Input
-                  type="search"
-                  placeholder="Search cakes..."
-                  value={filters.search}
-                  onChange={e => handleSearchChange(e.target.value)}
-                  leftIcon={<svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>}
-                />
-              </div>
+            {/* Inline Filters Toolbar */}
+            <Card className="mb-6 p-4 sm:p-5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(240px,1fr)_minmax(160px,190px)_minmax(150px,170px)_minmax(165px,185px)_auto] lg:items-center">
+                <div className="sm:col-span-2 lg:col-span-1">
+                  <Input
+                    type="search"
+                    placeholder="Search cakes..."
+                    value={filters.search}
+                    onChange={e => handleSearchChange(e.target.value)}
+                    leftIcon={<Search className="h-4 w-4" aria-hidden="true" />}
+                    aria-label="Search cakes"
+                  />
+                </div>
 
-              {/* Category Filter */}
-              <div>
-                <label className="label">Category</label>
                 <Select
                   value={filters.category}
                   onValueChange={handleCategoryChange}
                   options={[
                     { value: '', label: 'All Categories' },
+                    { value: 'custom', label: 'Custom Cakes' },
                     ...categories.map(c => ({ value: c.categoryId, label: c.categoryName })),
                   ]}
-                  placeholder="All Categories"
+                  aria-label="Filter by category"
                 />
-              </div>
 
-              {/* Availability Filter */}
-              <div>
-                <label className="label">Availability</label>
                 <Select
                   value={filters.availability}
                   onValueChange={handleAvailabilityChange}
                   options={[
-                    { value: '', label: 'All' },
+                    { value: '', label: 'All Availability' },
                     { value: 'Available', label: 'In Stock' },
                     { value: 'Limited', label: 'Limited' },
-                    { value: 'Unavailable', label: 'Out of Stock' },
+                    { value: 'Out of Stock', label: 'Out of Stock' },
                   ]}
-                  placeholder="All"
+                  aria-label="Filter by availability"
                 />
-              </div>
 
-              {/* Sort */}
-              <div>
-                <label className="label">Sort By</label>
                 <Select
                   value={filters.sortBy}
                   onValueChange={handleSortChange}
                   options={sortOptions}
+                  aria-label="Sort products"
                 />
-              </div>
 
-              {/* Clear Filters */}
-              {hasActiveFilters && (
-                <Button variant="ghost" className="w-full justify-start text-error" onClick={clearFilters}>
-                  <X className="w-4 h-4 mr-2" />
-                  Clear All Filters
-                </Button>
-              )}
-            </div>
-          </aside>
-
-          {/* Main Content */}
-          <main className="flex-1 min-w-0">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-              <div>
-                <h1 className="text-display-md font-display font-medium text-charcoal-900">
-                  {activeCategory?.categoryName || 'All Products'}
-                </h1>
-                <p className="text-body text-text-muted mt-1">
-                  {totalCount} product{totalCount !== 1 ? 's' : ''} found
-                </p>
-              </div>
-
-              {/* View Toggle & Sort (Mobile) */}
-              <div className="flex items-center gap-2">
-                <div className="hidden sm:flex border border-border rounded-lg overflow-hidden">
-                  <button
-                    onClick={() => setViewMode('grid')}
-                    className={cn('p-2 transition-colors', viewMode === 'grid' ? 'bg-primary text-white' : 'text-text-muted hover:bg-warm-50')}
-                    aria-label="Grid view"
-                  >
-                    <Grid className="w-5 h-5" />
-                  </button>
-                  <button
-                    onClick={() => setViewMode('list')}
-                    className={cn('p-2 transition-colors', viewMode === 'list' ? 'bg-primary text-white' : 'text-text-muted hover:bg-warm-50')}
-                    aria-label="List view"
-                  >
-                    <List className="w-5 h-5" />
-                  </button>
+                <div className="flex items-center justify-between gap-3 sm:col-span-2 sm:justify-end lg:col-span-1">
+                  {hasActiveFilters && (
+                    <Button variant="ghost" size="sm" className="text-error" onClick={handleClearFilters}>
+                      <X className="mr-1 h-4 w-4" />
+                      Clear filters
+                    </Button>
+                  )}
+                  <div className="flex items-center overflow-hidden rounded-lg border border-border">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('grid')}
+                      className={cn('p-2 transition-colors', viewMode === 'grid' ? 'bg-primary text-white' : 'text-text-muted hover:bg-warm-50')}
+                      aria-label="Grid view"
+                      aria-pressed={viewMode === 'grid'}
+                    >
+                      <Grid className="h-5 w-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('list')}
+                      className={cn('p-2 transition-colors', viewMode === 'list' ? 'bg-primary text-white' : 'text-text-muted hover:bg-warm-50')}
+                      aria-label="List view"
+                      aria-pressed={viewMode === 'list'}
+                    >
+                      <List className="h-5 w-5" />
+                    </button>
+                  </div>
                 </div>
-
-                <Select
-                  value={filters.sortBy}
-                  onValueChange={handleSortChange}
-                  options={sortOptions}
-                  className="w-auto sm:w-48"
-                />
               </div>
-            </div>
+            </Card>
 
             {/* Product Grid/List */}
             {paginatedProducts.length > 0 ? (
               <>
                 {viewMode === 'grid' ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                     {paginatedProducts.map(product => (
                       <ProductCard
                         key={product.productId}
                         product={product}
                         variant="grid"
-                        onAddToCart={(p) => console.log('Add to cart:', p)}
-                        onViewDetails={(p) => console.log('View details:', p)}
+                        onAddToCart={handleAddToCart}
+                        onViewDetails={handleViewDetails}
+                        onToggleFavorite={toggleFavorite}
+                        isFavorite={isFavorite(product.productId)}
                       />
                     ))}
                   </div>
@@ -257,8 +252,10 @@ export function Catalog() {
                         key={product.productId}
                         product={product}
                         variant="list"
-                        onAddToCart={(p) => console.log('Add to cart:', p)}
-                        onViewDetails={(p) => console.log('View details:', p)}
+                        onAddToCart={handleAddToCart}
+                        onViewDetails={handleViewDetails}
+                        onToggleFavorite={toggleFavorite}
+                        isFavorite={isFavorite(product.productId)}
                       />
                     ))}
                   </div>
@@ -301,20 +298,12 @@ export function Catalog() {
                 description="Try adjusting your filters or search terms"
                 action={hasActiveFilters ? {
                   label: 'Clear Filters',
-                  onClick: clearFilters,
+                  onClick: handleClearFilters,
                   variant: 'outline',
                 } : undefined}
               />
             )}
 
-            {/* Mobile Filter Overlay */}
-            {mobileFilterOpen && (
-              <div
-                className="fixed inset-0 bg-black/50 z-30 lg:hidden"
-                onClick={() => setMobileFilterOpen(false)}
-                aria-hidden="true"
-              />
-            )}
           </main>
         </div>
       </div>

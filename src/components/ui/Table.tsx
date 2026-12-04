@@ -71,8 +71,8 @@ export function Table<T>({
   columns,
   data,
   keyExtractor,
-  striped = true,
-  hoverable = true,
+  striped = false,
+  hoverable = false,
   bordered = true,
   compact = false,
   sortable = false,
@@ -90,6 +90,7 @@ export function Table<T>({
   const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(
     defaultSortKey ? { key: defaultSortKey, direction: defaultSortDirection } : null
   );
+  const [activeRowKey, setActiveRowKey] = useState<string | null>(null);
 
   const sortedData = useMemo(() => {
     if (!sortConfig) return data;
@@ -237,7 +238,8 @@ export function Table<T>({
           ) : (
             sortedData.map((row, rowIndex) => {
               const rowKey = keyExtractor(row);
-              const isSelected = selection?.selectedKeys.has(rowKey);
+              const isSelected = selection?.selectedKeys.has(rowKey) ?? false;
+              const isHighlighted = selection ? isSelected : activeRowKey === rowKey;
 
               return (
                 <tr
@@ -245,13 +247,38 @@ export function Table<T>({
                   className={clsx(
                     striped && rowIndex % 2 === 1 && 'bg-warm-50/50',
                     hoverable && 'hover:bg-warm-50/50',
-                    isSelected && 'bg-primary-light/50',
+                    isHighlighted && 'bg-primary-light/50',
+                    'cursor-pointer',
                     compact && 'compact-row'
                   )}
-                  style={isSelected ? { boxShadow: 'inset 3px 0 0 0 var(--color-primary)' } : undefined}
+                  style={isHighlighted ? { boxShadow: 'inset 3px 0 0 0 var(--color-primary)' } : undefined}
+                  aria-selected={isHighlighted || undefined}
+                  tabIndex={0}
+                  onClick={event => {
+                    if (
+                      event.target instanceof Element &&
+                      event.target.closest('button, a, input, select, textarea, [role="button"], [role="menuitem"]')
+                    ) return;
+                    if (selection) {
+                      handleRowSelect(rowKey, !isSelected);
+                    } else {
+                      setActiveRowKey(current => current === rowKey ? null : rowKey);
+                    }
+                  }}
+                  onKeyDown={event => {
+                    if (event.target !== event.currentTarget) return;
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      if (selection) {
+                        handleRowSelect(rowKey, !isSelected);
+                      } else {
+                        setActiveRowKey(current => current === rowKey ? null : rowKey);
+                      }
+                    }
+                  }}
                 >
                   {selection && (
-                    <td className="px-3">
+                    <td className="px-3" onClick={event => event.stopPropagation()}>
                       <Checkbox
                         checked={isSelected}
                         onChange={checked => handleRowSelect(rowKey, checked as boolean)}
@@ -387,7 +414,8 @@ import { Checkbox } from './Input';
 // Data Table Helpers - Pre-configured columns for common entities
 // -----------------------------------------------------------------------------
 
-import { formatCurrency, formatDate } from '@/types';
+import { formatCurrency } from '@/lib/utils';
+import { formatDate } from '@/types';
 
 export function createProductColumns<T extends { productId: string; productName: string; categoryName: string; price: number; availabilityStatus: AvailabilityStatus; imageReference?: string }>(
   onEdit?: (product: T) => void,
@@ -452,7 +480,8 @@ export function createProductColumns<T extends { productId: string; productName:
 
 export function createOrderColumns<T extends { orderId: string; orderDate: string; totalAmount: number; statusName: OrderStatusName; customerName?: string; pickupDate?: string; itemCount: number }>(
   onView?: (order: T) => void,
-  onUpdateStatus?: (order: T) => void
+  onUpdateStatus?: (order: T) => void,
+  onPrint?: (orderId: string) => void
 ): ColumnDef<T>[] {
   return [
     {
@@ -521,10 +550,11 @@ export function createOrderColumns<T extends { orderId: string; orderDate: strin
         <div className="flex items-center gap-1">
           {onView && <Button variant="ghost" size="icon" onClick={() => onView(row)} aria-label="View">👁</Button>}
           {onUpdateStatus && <Button variant="ghost" size="icon" onClick={() => onUpdateStatus(row)} aria-label="Update Status">🔄</Button>}
+          {onPrint && <Button variant="ghost" size="icon" onClick={() => onPrint(row.orderId)} aria-label="Print Packing Slip">🖨</Button>}
         </div>
       ),
       sortable: false,
-      width: '100px',
+      width: '120px',
       align: 'center',
     },
   ];

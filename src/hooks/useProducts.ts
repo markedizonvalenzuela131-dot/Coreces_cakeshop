@@ -1,18 +1,23 @@
 // ============================================================================
 // SweetCrumb Bakery - useProducts Hook
+// Uses productService for data access (mock now, API ready)
 // ============================================================================
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import type { ProductRecord } from '@/data/mockData.types';
-import type { AvailabilityStatus } from '@/types';
-import {
-  MOCK_PRODUCTS,
-  MOCK_CATEGORIES,
-  getProductById,
-  getProductsByCategory,
-  getAvailableProducts,
-  getFeaturedProducts,
-} from '@/data/mockData';
+import type { AvailabilityStatus, PaginatedResponse, PaginationParams, FilterParams } from '@/types';
+import { productService } from '@/services/productService';
+
+function toProductRecord(product: ProductRecord): ProductRecord {
+  return {
+    ...product,
+    categoryName: product.categoryName || '',
+    featured: product.featured ?? false,
+    slug: product.slug || product.productName.toLowerCase().replace(/\s+/g, '-'),
+    metaTitle: product.metaTitle || product.productName,
+    metaDescription: product.metaDescription || product.description,
+  };
+}
 
 export interface ProductFilters {
   search?: string;
@@ -21,7 +26,7 @@ export interface ProductFilters {
   featured?: boolean;
   minPrice?: number;
   maxPrice?: number;
-  sortBy?: 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc' | 'newest' | 'popular';
+  sortBy?: 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc' | 'newest' | 'oldest' | 'popular';
 }
 
 interface ProductPaginationOptions {
@@ -33,7 +38,7 @@ export interface UseProductsResult {
   products: ProductRecord[];
   filteredProducts: ProductRecord[];
   paginatedProducts: ProductRecord[];
-  categories: typeof MOCK_CATEGORIES;
+  categories: Array<{ categoryId: string; categoryName: string }>;
   totalCount: number;
   totalPages: number;
   currentPage: number;
@@ -42,13 +47,26 @@ export interface UseProductsResult {
   setFilters: (filters: Partial<ProductFilters>) => void;
   setPage: (page: number) => void;
   setPageSize: (pageSize: number) => void;
+  // Synchronous versions (read from loaded state)
   getProductById: (id: string) => ProductRecord | undefined;
   getProductsByCategory: (categoryId: string) => ProductRecord[];
   getAvailableProducts: () => ProductRecord[];
   getFeaturedProducts: (limit?: number) => ProductRecord[];
+  // Async versions (fetch from service)
+  getProductByIdAsync: (id: string) => Promise<ProductRecord | undefined>;
+  getProductsByCategoryAsync: (categoryId: string) => Promise<ProductRecord[]>;
+  getAvailableProductsAsync: () => Promise<ProductRecord[]>;
+  getFeaturedProductsAsync: (limit?: number) => Promise<ProductRecord[]>;
   clearFilters: () => void;
+  refresh: () => Promise<void>;
   hasActiveFilters: boolean;
+  isLoading: boolean;
+  error: string | null;
 }
+
+type NewProductInput = Omit<ProductRecord, 'productId' | 'dateAdded' | 'lastUpdated'> & {
+  productId?: string;
+};
 
 const DEFAULT_FILTERS: ProductFilters = {
   search: '',
@@ -62,16 +80,87 @@ const DEFAULT_FILTERS: ProductFilters = {
 
 const DEFAULT_PAGE_SIZE = 12;
 
-export function useProducts(): UseProductsResult {
+function useProductCatalog(
+  productOverrides: ProductRecord[] = [],
+  deletedProductIds: string[] = [],
+  autoRefresh = false
+): UseProductsResult {
   const [filters, setFiltersState] = useState<ProductFilters>(DEFAULT_FILTERS);
   const [pagination, setPagination] = useState<ProductPaginationOptions>({
     page: 1,
     pageSize: DEFAULT_PAGE_SIZE,
   });
+  const [products, setProducts] = useState<ProductRecord[]>([]);
+  const [categories, setCategories] = useState<Array<{ categoryId: string; categoryName: string }>>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const isFetchingRef = useRef(false);
 
-  // Apply filters
+  // Fetch products from the API; background polls keep the current view usable.
+  const fetchProducts = useCallback(async (silent = false) => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    if (!silent) {
+      setIsLoading(true);
+      setError(null);
+    }
+    try {
+      const params: PaginationParams & FilterParams = {
+        page: 1,
+        pageSize: 100, // Get all for client-side filtering
+        search: filters.search || undefined,
+        categoryId: filters.category || undefined,
+        availabilityStatus: filters.availability || undefined,
+        featured: filters.featured || undefined,
+        priceMin: filters.minPrice,
+        priceMax: filters.maxPrice,
+      };
+      const [response, nextCategories] = await Promise.all([
+        productService.getProducts(params),
+        productService.getCategories(),
+      ]);
+      setProducts(response.items.map(product => toProductRecord(product as ProductRecord)));
+      setCategories(nextCategories);
+      setError(null);
+    } catch (err) {
+      setError('Failed to load products. Check that the API server is running.');
+      if (!silent) console.error('Error fetching products:', err);
+    } finally {
+      if (!silent) setIsLoading(false);
+      isFetchingRef.current = false;
+    }
+  }, [filters.search, filters.category, filters.availability, filters.featured, filters.minPrice, filters.maxPrice]);
+
+  // Load data on mount and when filters change.
+  useEffect(() => {
+    void fetchProducts();
+  }, [fetchProducts]);
+
+  // Admin catalog views poll quietly; customer catalog views remain on-demand.
+  useEffect(() => {
+    if (!autoRefresh) return;
+
+    const refreshQuietly = () => {
+      if (document.visibilityState === 'visible') void fetchProducts(true);
+    };
+    const interval = window.setInterval(refreshQuietly, 10_000);
+    window.addEventListener('focus', refreshQuietly);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', refreshQuietly);
+    };
+  }, [autoRefresh, fetchProducts]);
+
+  const catalogProducts = useMemo(() => {
+    const productMap = new Map(products.map(product => [product.productId, product]));
+    deletedProductIds.forEach(id => productMap.delete(id));
+    productOverrides.forEach(product => productMap.set(product.productId, product));
+    return Array.from(productMap.values());
+  }, [products, productOverrides, deletedProductIds]);
+
+  // Apply filters (client-side for now, can move to server-side later)
   const filteredProducts = useMemo(() => {
-    return MOCK_PRODUCTS.filter((product) => {
+    return catalogProducts.filter((product) => {
       const matchesSearch =
         !filters.search ||
         product.productName.toLowerCase().includes(filters.search.toLowerCase()) ||
@@ -96,7 +185,7 @@ export function useProducts(): UseProductsResult {
         matchesMaxPrice
       );
     });
-  }, [filters]);
+  }, [catalogProducts, filters]);
 
   // Apply sorting
   const sortedProducts = useMemo(() => {
@@ -115,8 +204,10 @@ export function useProducts(): UseProductsResult {
         sorted.sort((a, b) => b.price - a.price);
         break;
       case 'popular':
-        // In a real app, this would sort by order count
         sorted.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
+        break;
+      case 'oldest':
+        sorted.sort((a, b) => new Date(a.dateAdded).getTime() - new Date(b.dateAdded).getTime());
         break;
       case 'newest':
       default:
@@ -162,11 +253,69 @@ export function useProducts(): UseProductsResult {
     filters.maxPrice !== undefined
   );
 
+  // Synchronous versions (read from loaded state)
+  const getProductById = useCallback((id: string) => {
+    return catalogProducts.find(p => p.productId === id);
+  }, [catalogProducts]);
+
+  const getProductsByCategory = useCallback((categoryId: string) => {
+    return catalogProducts.filter(p => p.categoryId === categoryId);
+  }, [catalogProducts]);
+
+  const getAvailableProducts = useCallback(() => {
+    return catalogProducts.filter(p => p.availabilityStatus === 'Available');
+  }, [catalogProducts]);
+
+  const getFeaturedProducts = useCallback((limit = 8) => {
+    return catalogProducts.filter(p => p.featured).slice(0, limit);
+  }, [catalogProducts]);
+
+  // Async versions (fetch from service)
+  const getProductByIdAsync = useCallback(async (id: string) => {
+    const loadedProduct = catalogProducts.find(product => product.productId === id);
+    if (loadedProduct) return loadedProduct;
+
+    try {
+      return toProductRecord(await productService.getProduct(id) as ProductRecord);
+    } catch {
+      return undefined;
+    }
+  }, [catalogProducts]);
+
+  const getProductsByCategoryAsync = useCallback(async (categoryId: string) => {
+    try {
+      const response = await productService.getProductsByCategory(categoryId);
+      return response.items.map(product => toProductRecord(product as ProductRecord));
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const getAvailableProductsAsync = useCallback(async () => {
+    try {
+      const response = await productService.getProducts({ availabilityStatus: 'Available', page: 1, pageSize: 100 });
+      return response.items.map(product => toProductRecord(product as ProductRecord));
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const getFeaturedProductsAsync = useCallback(async (limit = 8) => {
+    try {
+      const response = await productService.getFeaturedProducts(limit);
+      return response.map(product => toProductRecord(product as ProductRecord));
+    } catch (error) {
+      // Preserve original error for debugging
+      if (error instanceof Error) throw error;
+      throw new Error('Failed to load featured products.');
+    }
+  }, [catalogProducts]);
+
   return {
-    products: MOCK_PRODUCTS,
+    products: catalogProducts,
     filteredProducts: sortedProducts,
     paginatedProducts,
-    categories: MOCK_CATEGORIES,
+    categories,
     totalCount,
     totalPages,
     currentPage,
@@ -179,66 +328,80 @@ export function useProducts(): UseProductsResult {
     getProductsByCategory,
     getAvailableProducts,
     getFeaturedProducts,
+    getProductByIdAsync,
+    getProductsByCategoryAsync,
+    getAvailableProductsAsync,
+    getFeaturedProductsAsync,
     clearFilters,
+    refresh: fetchProducts,
     hasActiveFilters,
+    isLoading,
+    error,
   };
+}
+
+export function useProducts(): UseProductsResult {
+  return useProductCatalog();
 }
 
 // Admin-specific hook with CRUD operations
 export function useAdminProducts(): UseProductsResult & {
-  createProduct: (product: Omit<ProductRecord, 'productId' | 'dateAdded' | 'lastUpdated'>) => ProductRecord;
-  updateProduct: (id: string, updates: Partial<ProductRecord>) => void;
-  deleteProduct: (id: string) => void;
-  toggleFeatured: (id: string) => void;
+  createProduct: (product: NewProductInput) => Promise<ProductRecord>;
+  updateProduct: (id: string, updates: Partial<ProductRecord>) => Promise<void>;
+  deleteProduct: (id: string) => Promise<void>;
+  toggleFeatured: (id: string) => Promise<void>;
 } {
-  const base = useProducts();
-  const [products, setProducts] = useState<ProductRecord[]>(MOCK_PRODUCTS);
+  const [isMutating, setIsMutating] = useState(false);
+  const base = useProductCatalog([], [], true);
 
   const createProduct = useCallback(
-    (productData: Omit<ProductRecord, 'productId' | 'dateAdded' | 'lastUpdated'>): ProductRecord => {
-      const newProduct: ProductRecord = {
-        ...productData,
-        productId: `prod-${Date.now()}`,
-        dateAdded: new Date().toISOString(),
-        lastUpdated: new Date().toISOString(),
-      };
-      setProducts((prev) => [newProduct, ...prev]);
-      return newProduct;
+    async (productData: NewProductInput): Promise<ProductRecord> => {
+      setIsMutating(true);
+      try {
+        const newProduct = await productService.createProduct(productData);
+        await base.refresh();
+        return toProductRecord(newProduct as ProductRecord);
+      } finally {
+        setIsMutating(false);
+      }
     },
-    []
+    [base.refresh]
   );
 
-  const updateProduct = useCallback((id: string, updates: Partial<ProductRecord>) => {
-    setProducts((prev) =>
-      prev.map((product) =>
-        product.productId === id
-          ? { ...product, ...updates, lastUpdated: new Date().toISOString() }
-          : product
-      )
-    );
-  }, []);
+  const updateProduct = useCallback(async (id: string, updates: Partial<ProductRecord>) => {
+    setIsMutating(true);
+    try {
+      const currentProduct = base.products.find(product => product.productId === id);
+      if (!currentProduct) throw new Error(`Product "${id}" was not found`);
+      await productService.updateProduct(id, updates);
+      await base.refresh();
+    } finally {
+      setIsMutating(false);
+    }
+  }, [base.products, base.refresh]);
 
-  const deleteProduct = useCallback((id: string) => {
-    setProducts((prev) => prev.filter((product) => product.productId !== id));
-  }, []);
+  const deleteProduct = useCallback(async (id: string) => {
+    setIsMutating(true);
+    try {
+      await productService.deleteProduct(id);
+      await base.refresh();
+    } finally {
+      setIsMutating(false);
+    }
+  }, [base.refresh]);
 
-  const toggleFeatured = useCallback((id: string) => {
-    setProducts((prev) =>
-      prev.map((product) =>
-        product.productId === id
-          ? { ...product, featured: !product.featured, lastUpdated: new Date().toISOString() }
-          : product
-      )
-    );
-  }, []);
+  const toggleFeatured = useCallback(async (id: string) => {
+    const product = base.products.find(item => item.productId === id);
+    if (!product) throw new Error(`Product "${id}" was not found`);
+    await updateProduct(id, { featured: !product.featured });
+  }, [base.products, updateProduct]);
 
   return {
     ...base,
-    products,
-    filteredProducts: base.filteredProducts,
     createProduct,
     updateProduct,
     deleteProduct,
     toggleFeatured,
+    isLoading: base.isLoading || isMutating,
   };
 }

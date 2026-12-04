@@ -1,0 +1,725 @@
+/* ============================================================================
+   CorecesCake Bakery - Component-Specific Styles
+   ============================================================================ */
+
+@layer components {
+  /* ==========================================================================
+     Product Card
+     ========================================================================== */
+
+  .product-card {
+    @apply card-hover group relative overflow-hidden;
+  }
+
+  .product-card-image {
+    @apply aspect-cake w-full object-cover transition-transform duration-slow group-hover:scale-105;
+  }
+
+  .product-card-badge {
+    @apply absolute top-3 left-3 z-10;
+  }
+
+  .product-card-favorite {
+    @apply absolute top-3 right-3 z-10 p-2 rounded-full bg-white/90 backdrop-blur-sm shadow-sm
+    text-[var(--color-text-muted)] hover:text-[var(--color-error)] transition-colors;
+  }
+
+  .product-card-content {
+    @apply p-4 space-y-2;
+  }
+
+  .product-card-category {
+    @apply text-caption text-[var(--color-text-muted)];
+  }
+
+  .product-card-name {
+    @apply text-body-lg font-medium text-[var(--color-text-primary)] line-clamp-1;
+  }
+
+  .product-card-description {
+    @apply text-sm text-[var(--color-text-secondary)] line-clamp-2;
+  }
+
+  .product-card-price {
+    @apply text-heading-md font-display font-semibold text-[var(--color-primary)];
+  }
+
+  .product-card-availability {
+    @apply inline-flex items-center gap-1 text-caption;
+  }
+
+  .product-card-actions {
+    @apply pt-2 border-t border-[var(--color-border)] flex gap-2;
+  }
+
+  /* ==========================================================================
+     Product Gallery
+     ========================================================================== */
+
+  .product-gallery {
+    @apply space-y-4;
+  }
+
+  .product-gallery-main {
+    @apply aspect-cake w-full rounded-xl overflow-hidden bg-[var(--color-secondary-light)];
+  }
+
+  .product-gallery-main-image {
+    @apply w-full h-full object-cover;
+  }
+
+  .product-gallery-thumbnails {
+    @apply flex gap-2 overflow-x-auto pb-2 scrollbar-hide;
+  }
+
+  .product-gallery-thumbnail {
+    @apply flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 border-transparent
+    cursor-pointer transition-all duration-fast hover:border-[var(--color-primary)];
+  }
+
+  .product-gallery-thumbnail-active {
+    @apply border-[var(--color-primary)];
+  }
+
+  .product-gallery-thumbnail-image {
+    @apply w-full h-full object-cover;
+  }
+
+  /* ==========================================================================
+     Cart Item
+     ========================================================================== */
+
+  .cart-item {
+    @apply flex gap-4 p-4 bg-[var(--color-surface)] rounded-xl border border-[var(--color-border)];
+  }
+
+  .cart-item-image {
+    @apply w-24 h-24 rounded-lg object-cover flex-shrink-0;
+  }
+
+  .cart-item-details {
+    @apply flex-1 min-w-0;
+  }
+
+  .cart-item-name {
+    @apply text-body font-medium text-[var(--color-text-primary)] line-clamp-1;
+  }
+
+  .cart-item-price {
+    @apply text-sm text-[var(--color-text-secondary)];
+  }
+
+  .cart-item-controls {
+    @apply flex items-center gap-4;
+  }
+
+  .cart-item-quantity {
+    @apply flex items-center gap-2 border border-[var(--color-border)] rounded-lg overflow-hidden;
+  }
+
+  .cart-item-qty-btn {
+    @apply p-2 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-secondary-light)] transition-colors;
+  }
+
+  .cart-item-qty-value {
+    @apply w-10 text-center text-body font-medium;
+  }
+
+  .cart-item-subtotal {
+    @apply text-body-lg font-semibold text-[var(--color-text-primary)];
+  }
+
+  .cart-item-remove {
+    @apply p-2 text-[var(--color-text-muted)] hover:text-[var(--color-error)] transition-colors;
+  }
+
+  /* ==========================================================================
+     Order Card / Timeline
+     ========================================================================== */
+
+  .order-card {
+    @apply card p-4;
+  }
+
+  .order-card-header {
+    @apply flex items-center justify-between mb-4;
+  }
+
+  .order-card-id {
+    @apply text-body font-mono text-[var(--color-text-secondary)];
+  }
+
+  .order-card-date {
+    @apply text-caption text-[var(--color-text-muted)];
+  }
+
+  .order-card-status {
+    @apply flex items-center gap-2;
+  }
+
+  .order-card-items {
+    @apply space-y-2 mb-4;
+  }
+
+  .order-card-item {
+    @apply flex items-center justify-between text-sm;
+  }
+
+  .order-card-item-name {
+    @apply text-[var(--color-text-primary)];
+  }
+
+  .order-card-item-qty {
+    @apply text-[var(--color-text-muted)];
+  }
+
+  .order-card-item-price {
+    @apply text-[var(--color-text-secondary)];
+  }
+
+  .order-card-footer {
+    @apply flex items-center justify-between pt-4 border-t border-[var(--color-border)];
+  }
+
+  .order-card-total {
+    @apply text-heading-md font-display font-semibold text-[var(--color-primary)];
+  }
+
+  .order-card-actions {
+    @apply flex gap-2;
+  }
+
+  /* Order Timeline */
+  .order-timeline {
+    @apply relative pl-6 border-l-2 border-[var(--color-border)];
+  }
+
+  .order-timeline-item {
+    @apply relative pb-6 last:pb-0;
+  }
+
+  .order-timeline-dot {
+    @apply absolute left-[-38px] top-0.5 w-5 h-5 rounded-full border-2 border-[var(--color-surface)] flex-shrink-0;
+  }
+
+  .order-timeline-dot-completed {
+    @apply bg-[var(--color-success)] border-[var(--color-success)];
+  }
+
+  .order-timeline-dot-current {
+    @apply bg-[var(--color-primary)] border-[var(--color-primary)] animate-pulse-soft;
+  }
+
+  .order-timeline-dot-pending {
+    @apply bg-[var(--color-border)] border-[var(--color-border)];
+  }
+
+  .order-timeline-content {
+    @apply ml-4;
+  }
+
+  .order-timeline-status {
+    @apply text-body font-medium text-[var(--color-text-primary)];
+  }
+
+  .order-timeline-time {
+    @apply text-caption text-[var(--color-text-muted)];
+  }
+
+  .order-timeline-note {
+    @apply text-sm text-[var(--color-text-secondary)] mt-1;
+  }
+
+  /* ==========================================================================
+     Pickup Calendar
+     ========================================================================== */
+
+  .pickup-calendar {
+    @apply card p-4;
+  }
+
+  .pickup-calendar-header {
+    @apply flex items-center justify-between mb-4;
+  }
+
+  .pickup-calendar-month {
+    @apply text-heading-md font-display font-medium;
+  }
+
+  .pickup-calendar-nav {
+    @apply flex gap-2;
+  }
+
+  .pickup-calendar-weekdays {
+    @apply grid grid-cols-7 text-center text-caption font-medium text-[var(--color-text-muted)] mb-2;
+  }
+
+  .pickup-calendar-days {
+    @apply grid grid-cols-7 gap-1;
+  }
+
+  .pickup-calendar-day {
+    @apply aspect-square flex items-center justify-center text-body rounded-lg
+    transition-all duration-fast cursor-pointer;
+  }
+
+  .pickup-calendar-day-other-month {
+    @apply text-[var(--color-text-muted)]/50;
+  }
+
+  .pickup-calendar-day-today {
+    @apply bg-[var(--color-primary-light)] text-[var(--color-primary)] font-medium;
+  }
+
+  .pickup-calendar-day-selected {
+    @apply bg-[var(--color-primary)] text-white font-medium;
+  }
+
+  .pickup-calendar-day-disabled {
+    @apply text-[var(--color-text-muted)]/30 cursor-not-allowed;
+  }
+
+  .pickup-calendar-day-available {
+    @apply hover:bg-[var(--color-secondary)] hover:text-[var(--color-text-primary)];
+  }
+
+  .pickup-calendar-day-limited {
+    @apply relative;
+  }
+
+  .pickup-calendar-day-limited::after {
+    @apply content-[''] absolute bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[var(--color-warning)];
+  }
+
+  .pickup-calendar-day-full {
+    @apply relative text-[var(--color-error)];
+  }
+
+  .pickup-calendar-day-full::after {
+    @apply content-[''] absolute bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[var(--color-error)];
+  }
+
+  /* Time Slots */
+  .pickup-time-slots {
+    @apply grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mt-4;
+  }
+
+  .pickup-time-slot {
+    @apply px-3 py-2 text-center text-sm rounded-lg border border-[var(--color-border)]
+    bg-[var(--color-surface)] transition-all duration-fast cursor-pointer;
+  }
+
+  .pickup-time-slot:hover {
+    @apply border-[var(--color-primary)] bg-[var(--color-primary-light)] text-[var(--color-primary)];
+  }
+
+  .pickup-time-slot-selected {
+    @apply bg-[var(--color-primary)] border-[var(--color-primary)] text-white;
+  }
+
+  .pickup-time-slot-disabled {
+    @apply opacity-40 cursor-not-allowed;
+  }
+
+  .pickup-time-slot-full {
+    @apply border-[var(--color-error)] bg-[var(--color-error-light)] text-[var(--color-error)];
+  }
+
+  /* ==========================================================================
+     Stats Card
+     ========================================================================== */
+
+  .stats-card {
+    @apply card p-6;
+  }
+
+  .stats-card-header {
+    @apply flex items-center justify-between mb-4;
+  }
+
+  .stats-card-icon {
+    @apply p-3 rounded-xl;
+  }
+
+  .stats-card-icon-primary {
+    @apply bg-[var(--color-primary-light)] text-[var(--color-primary)];
+  }
+
+  .stats-card-icon-secondary {
+    @apply bg-[var(--color-secondary)] text-[var(--color-text-secondary)];
+  }
+
+  .stats-card-icon-accent {
+    @apply bg-[var(--color-accent-light)] text-[var(--color-accent)];
+  }
+
+  .stats-card-icon-success {
+    @apply bg-[var(--color-success-light)] text-[var(--color-success)];
+  }
+
+  .stats-card-icon-warning {
+    @apply bg-[var(--color-warning-light)] text-[var(--color-warning)];
+  }
+
+  .stats-card-icon-error {
+    @apply bg-[var(--color-error-light)] text-[var(--color-error)];
+  }
+
+  .stats-card-value {
+    @apply text-display-md font-display font-bold text-[var(--color-text-primary)];
+  }
+
+  .stats-card-label {
+    @apply text-body-sm text-[var(--color-text-secondary)] mt-1;
+  }
+
+  .stats-card-trend {
+    @apply flex items-center gap-1 text-caption mt-2;
+  }
+
+  .stats-card-trend-positive {
+    @apply text-[var(--color-success)];
+  }
+
+  .stats-card-trend-negative {
+    @apply text-[var(--color-error)];
+  }
+
+  /* ==========================================================================
+     Data Table
+     ========================================================================== */
+
+  .data-table {
+    @apply w-full;
+  }
+
+  .data-table-header {
+    @apply sticky top-0 z-10;
+  }
+
+  .data-table-th {
+    @apply px-4 py-3 text-left text-caption font-medium text-[var(--color-text-secondary)]
+    bg-[var(--color-secondary-light)] border-b border-[var(--color-border)]
+    uppercase tracking-wider cursor-pointer select-none hover:bg-[var(--color-secondary)] transition-colors;
+  }
+
+  .data-table-th-sortable:hover {
+    @apply text-[var(--color-text-primary)];
+  }
+
+  .data-table-td {
+    @apply px-4 py-3 text-body-sm border-b border-[var(--color-border)]/50;
+  }
+
+  .data-table-row {
+    @apply transition-colors;
+  }
+
+  .data-table-row-selected {
+    @apply bg-[var(--color-primary-light)];
+  }
+
+  .data-table-pagination {
+    @apply flex items-center justify-between px-4 py-3 border-t border-[var(--color-border)] bg-[var(--color-secondary-light)]/50;
+  }
+
+  .data-table-filter {
+    @apply p-4 border-b border-[var(--color-border)] bg-[var(--color-secondary-light)]/50;
+  }
+
+  /* ==========================================================================
+     Filter Panel
+     ========================================================================== */
+
+  .filter-panel {
+    @apply card p-4 space-y-4;
+  }
+
+  .filter-panel-section {
+    @apply space-y-2;
+  }
+
+  .filter-panel-label {
+    @apply text-caption font-medium text-[var(--color-text-secondary)] uppercase tracking-wider;
+  }
+
+  .filter-panel-divider {
+    @apply border-t border-[var(--color-border)];
+  }
+
+  .filter-panel-actions {
+    @apply flex gap-2 pt-2 border-t border-[var(--color-border)];
+  }
+
+  /* ==========================================================================
+     Empty State
+     ========================================================================== */
+
+  .empty-state {
+    @apply flex flex-col items-center justify-center py-16 px-4 text-center;
+  }
+
+  .empty-state-icon {
+    @apply w-16 h-16 text-[var(--color-text-muted)] mb-4;
+  }
+
+  .empty-state-title {
+    @apply text-heading-lg font-medium text-[var(--color-text-primary)] mb-2;
+  }
+
+  .empty-state-description {
+    @apply text-body text-[var(--color-text-secondary)] max-w-sm mb-6;
+  }
+
+  .empty-state-action {
+    @apply mt-4;
+  }
+
+  /* ==========================================================================
+     Loading States
+     ========================================================================== */
+
+  .skeleton {
+    @apply animate-shimmer rounded bg-[var(--color-secondary)];
+  }
+
+  .skeleton-text {
+    @apply h-4 skeleton;
+  }
+
+  .skeleton-title {
+    @apply h-6 skeleton w-3/4;
+  }
+
+  .skeleton-card {
+    @apply skeleton rounded-xl;
+  }
+
+  .skeleton-avatar {
+    @apply skeleton rounded-full;
+  }
+
+  .skeleton-button {
+    @apply skeleton rounded-lg h-10 w-24;
+  }
+
+  .skeleton-image {
+    @apply skeleton aspect-cake w-full rounded-lg;
+  }
+
+  /* Spinner */
+  .spinner {
+    @apply inline-block animate-spin;
+  }
+
+  .spinner-sm {
+    @apply w-4 h-4 border-2;
+  }
+
+  .spinner-md {
+    @apply w-6 h-6 border-2;
+  }
+
+  .spinner-lg {
+    @apply w-8 h-8 border-3;
+  }
+
+  .spinner-primary {
+    @apply border-[var(--color-primary)] border-t-transparent rounded-full;
+  }
+
+  .spinner-white {
+    @apply border-white border-t-transparent rounded-full;
+  }
+
+  /* ==========================================================================
+     Avatar
+     ========================================================================== */
+
+  .avatar {
+    @apply inline-flex items-center justify-center rounded-full bg-[var(--color-secondary)]
+    text-[var(--color-text-secondary)] font-medium overflow-hidden;
+  }
+
+  .avatar-xs {
+    @apply w-6 h-6 text-caption;
+  }
+
+  .avatar-sm {
+    @apply w-8 h-8 text-body-sm;
+  }
+
+  .avatar-md {
+    @apply w-10 h-10 text-body;
+  }
+
+  .avatar-lg {
+    @apply w-12 h-12 text-body-lg;
+  }
+
+  .avatar-xl {
+    @apply w-16 h-16 text-heading-lg;
+  }
+
+  .avatar-image {
+    @apply w-full h-full object-cover;
+  }
+
+  .avatar-badge {
+    @apply absolute bottom-0 right-0 w-5 h-5 rounded-full border-2 border-[var(--color-surface)];
+  }
+
+  .avatar-group {
+    @apply flex -space-x-2;
+  }
+
+  .avatar-group-item {
+    @apply ring-2 ring-[var(--color-surface)];
+  }
+
+  /* ==========================================================================
+     Breadcrumb
+     ========================================================================== */
+
+  .breadcrumb {
+    @apply flex items-center gap-2 text-sm;
+  }
+
+  .breadcrumb-item {
+    @apply flex items-center gap-2;
+  }
+
+  .breadcrumb-link {
+    @apply text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors;
+  }
+
+  .breadcrumb-separator {
+    @apply text-[var(--color-text-muted)];
+  }
+
+  .breadcrumb-current {
+    @apply text-[var(--color-text-primary)] font-medium truncate;
+  }
+
+  /* ==========================================================================
+     Toast/Notification
+     ========================================================================== */
+
+  .toast {
+    @apply fixed bottom-4 right-4 z-[var(--z-toast)] flex items-start gap-3 p-4
+    rounded-xl border shadow-[var(--shadow-elevated)] bg-[var(--color-surface)]
+    animate-slide-up max-w-sm w-full;
+  }
+
+  .toast-success {
+    @apply toast border-[var(--color-success)] bg-[var(--color-success-light)];
+  }
+
+  .toast-error {
+    @apply toast border-[var(--color-error)] bg-[var(--color-error-light)];
+  }
+
+  .toast-warning {
+    @apply toast border-[var(--color-warning)] bg-[var(--color-warning-light)];
+  }
+
+  .toast-info {
+    @apply toast border-[var(--color-primary)] bg-[var(--color-primary-light)];
+  }
+
+  .toast-icon {
+    @apply flex-shrink-0 mt-0.5;
+  }
+
+  .toast-content {
+    @apply flex-1 min-w-0;
+  }
+
+  .toast-title {
+    @apply font-medium text-[var(--color-text-primary)];
+  }
+
+  .toast-message {
+    @apply text-sm text-[var(--color-text-secondary)] mt-0.5;
+  }
+
+  .toast-close {
+    @apply flex-shrink-0 p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors;
+  }
+
+  /* ==========================================================================
+     Pagination
+     ========================================================================== */
+
+  .pagination {
+    @apply flex items-center gap-1;
+  }
+
+  .pagination-item {
+    @apply px-3 py-1.5 rounded-lg text-sm font-medium
+    text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]
+    hover:bg-[var(--color-secondary)] transition-colors;
+  }
+
+  .pagination-item-active {
+    @apply bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)];
+  }
+
+  .pagination-item-disabled {
+    @apply opacity-40 cursor-not-allowed;
+  }
+
+  .pagination-ellipsis {
+    @apply px-2 text-[var(--color-text-muted)];
+  }
+
+  /* ==========================================================================
+     Stepper
+     ========================================================================== */
+
+  .stepper {
+    @apply flex items-center;
+  }
+
+  .stepper-item {
+    @apply flex items-center;
+  }
+
+  .stepper-step {
+    @apply relative flex flex-col items-center;
+  }
+
+  .stepper-circle {
+    @apply w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium
+    bg-[var(--color-secondary)] text-[var(--color-text-muted)] border-2 border-[var(--color-border)]
+    transition-all duration-normal z-10;
+  }
+
+  .stepper-circle-completed {
+    @apply bg-[var(--color-success)] border-[var(--color-success)] text-white;
+  }
+
+  .stepper-circle-active {
+    @apply bg-[var(--color-primary)] border-[var(--color-primary)] text-white;
+  }
+
+  .stepper-line {
+    @apply h-1 flex-1 bg-[var(--color-border)] transition-colors;
+  }
+
+  .stepper-line-completed {
+    @apply bg-[var(--color-success)];
+  }
+
+  .stepper-label {
+    @apply mt-2 text-caption text-center text-[var(--color-text-muted)] max-w-[80px];
+  }
+
+  .stepper-label-active {
+    @apply text-[var(--color-primary)] font-medium;
+  }
+
+  .stepper-label-completed {
+    @apply text-[var(--color-success)];
+  }
+}

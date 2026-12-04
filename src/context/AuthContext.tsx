@@ -7,6 +7,21 @@ import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { AuthUser, UserRole, CustomerLoginData, AdminLoginData, CustomerRegistrationData } from '@/types';
+import { api, API_ENDPOINTS, clearTokens, getAuthToken, setAuthToken, setRefreshToken } from '@/services/api';
+import { hydrateAdminData, hydrateCustomerData } from '@/utils/adminStore';
+import { useCartStore } from './CartContext';
+
+interface AuthApiResult {
+  user: AuthUser;
+  tokens: { accessToken: string; refreshToken: string };
+}
+
+function requireAuthResult(data: AuthApiResult | undefined): AuthApiResult {
+  if (!data?.user || !data.tokens?.accessToken || !data.tokens.refreshToken) {
+    throw new Error('The server returned an invalid sign-in response.');
+  }
+  return data;
+}
 
 // -----------------------------------------------------------------------------
 // Auth Store (Zustand)
@@ -38,59 +53,55 @@ export const useAuthStore = create<AuthState>()(
       isLoading: false,
       error: null,
 
-      login: async (_credentials, role) => {
+      login: async (credentials, role) => {
         set({ isLoading: true, error: null });
         try {
-          // TODO: Replace with actual API call
-          // const response = await api.auth.login(credentials, role);
-
-          // Mock implementation for demo
-          await new Promise(resolve => setTimeout(resolve, 800));
-
-          if (role === 'customer') {
-            const mockUser: AuthUser = {
-              id: 'cust-1',
-              role: 'customer',
-              name: 'Maria Santos',
-              email: 'maria@example.com',
-            };
-            set({ user: mockUser, role: 'customer', isAuthenticated: true, isLoading: false });
-          } else {
-            const mockUser: AuthUser = {
-              id: 'admin-1',
-              role: 'admin',
-              name: 'Admin User',
-              email: 'admin@sweetcrumb.com',
-            };
-            set({ user: mockUser, role: 'admin', isAuthenticated: true, isLoading: false });
-          }
-        } catch (_error) {
-          set({ error: 'Invalid credentials', isLoading: false });
-          throw _error;
+          const response = await api.post<AuthApiResult>(API_ENDPOINTS.AUTH.LOGIN, { ...credentials, role });
+          const result = requireAuthResult(response.data);
+          setAuthToken(result.tokens.accessToken);
+          setRefreshToken(result.tokens.refreshToken);
+          if (role === 'admin') await hydrateAdminData();
+          else await hydrateCustomerData();
+          set({ user: result.user, role: result.user.role, isAuthenticated: true, isLoading: false });
+          window.dispatchEvent(new Event('corecescake:auth-updated'));
+        } catch (error) {
+          set({ error: error instanceof Error ? error.message : 'Sign in failed.', isLoading: false });
+          throw error;
         }
       },
 
       register: async (data) => {
         set({ isLoading: true, error: null });
         try {
-          // TODO: Replace with actual API call
-          await new Promise(resolve => setTimeout(resolve, 800));
-
-          const mockUser: AuthUser = {
-            id: `cust-${Date.now()}`,
-            role: 'customer',
-            name: `${data.firstName} ${data.lastName}`,
-            email: data.email,
-          };
-          set({ user: mockUser, role: 'customer', isAuthenticated: true, isLoading: false });
-        } catch (_error) {
-          set({ error: 'Registration failed', isLoading: false });
-          throw _error;
+          const response = await api.post<AuthApiResult>(API_ENDPOINTS.AUTH.REGISTER, data);
+          const result = requireAuthResult(response.data);
+          setAuthToken(result.tokens.accessToken);
+          setRefreshToken(result.tokens.refreshToken);
+          await hydrateCustomerData();
+          set({
+            user: result.user,
+            role: result.user.role,
+            isAuthenticated: true,
+            isLoading: false,
+          });
+          window.dispatchEvent(new Event('corecescake:auth-updated'));
+        } catch (error) {
+          set({
+            error: error instanceof Error ? error.message : 'Registration failed',
+            isLoading: false,
+          });
+          throw error;
         }
       },
 
       logout: () => {
+        void api.post(API_ENDPOINTS.AUTH.LOGOUT, {}).catch(error => {
+          console.error('Server logout request failed:', error);
+        });
+        useCartStore.setState({ cart: null, items: [], itemCount: 0, subtotal: 0, lastAdded: null });
+        clearTokens();
         set({ user: null, role: null, isAuthenticated: false, error: null });
+        window.dispatchEvent(new Event('corecescake:auth-updated'));
       },
 
       updateProfile: async (data) => {
@@ -99,13 +110,12 @@ export const useAuthStore = create<AuthState>()(
 
         set({ isLoading: true });
         try {
-          // TODO: Replace with actual API call
-          await new Promise(resolve => setTimeout(resolve, 500));
-
-          set({ user: { ...user, ...data }, isLoading: false });
-        } catch (_error) {
+          const response = await api.patch<AuthUser>(API_ENDPOINTS.AUTH.ME, data);
+          if (!response.data) throw new Error('The server returned no updated profile.');
+          set({ user: { ...user, ...response.data }, isLoading: false });
+        } catch (error) {
           set({ error: 'Failed to update profile', isLoading: false });
-          throw _error;
+          throw error;
         }
       },
 
@@ -121,14 +131,32 @@ export const useAuthStore = create<AuthState>()(
       },
 
       initializeAuth: async () => {
-        // Check for stored session on app load
-        const storedUser = get().user;
-        const storedRole = get().role;
+        // Concurrency guard: prevent multiple simultaneous calls
+        if (get().isLoading) return;
 
-        if (storedUser && storedRole) {
-          set({ isAuthenticated: true, isLoading: false });
-        } else {
-          set({ isLoading: false });
+        const token = getAuthToken();
+        if (!token) {
+          set({ user: null, role: null, isAuthenticated: false, isLoading: false });
+          return;
+        }
+        set({ isLoading: true });
+        try {
+          const response = await api.get<AuthUser>(API_ENDPOINTS.AUTH.ME);
+          if (!response.data) throw new Error('The server returned no current-user profile.');
+          set({
+            user: response.data,
+            role: response.data.role,
+            isAuthenticated: true,
+            isLoading: false,
+          });
+          if (response.data.role === 'admin') await hydrateAdminData();
+          else await hydrateCustomerData();
+          // Do NOT dispatch auth-updated here - it would create an infinite loop
+          // The event is dispatched by login/register/logout actions
+        } catch (error) {
+          clearTokens();
+          set({ user: null, role: null, isAuthenticated: false, isLoading: false });
+          console.error('Could not restore the signed-in user:', error);
         }
       },
     }),
@@ -180,6 +208,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     initializeAuth();
+    const handleAuthUpdated = () => {
+      // Re-fetch user data when auth state changes (e.g., after token refresh)
+      void initializeAuth();
+    };
+    window.addEventListener('corecescake:auth-updated', handleAuthUpdated);
+    return () => window.removeEventListener('corecescake:auth-updated', handleAuthUpdated);
   }, [initializeAuth]);
 
   const value: AuthContextValue = {

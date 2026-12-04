@@ -1,5 +1,5 @@
 // ============================================================================
-// SweetCrumb Bakery - Admin Pages Exports
+// CorecesCake Bakery - Admin Pages Exports
 // ============================================================================
 
 export { Dashboard } from './Dashboard';
@@ -9,3 +9,9 @@ export { Orders } from './Orders';
 export { Categories } from './Categories';
 export { PickupSchedule } from './PickupSchedule';
 export { Analytics } from './Analytics';
+export { CustomRequests } from './CustomRequests';
+export { Customers } from './Customers';
+export { Inventory } from './Inventory';
+export { Payments } from './Payments';
+export { Promotions } from './Promotions';
+export { Settings } from './Settings';

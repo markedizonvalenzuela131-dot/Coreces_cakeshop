@@ -64,6 +64,20 @@ export function formatCurrencyCompact(
 // Date Formatting
 // -----------------------------------------------------------------------------
 
+/** Format a date as a local calendar value suitable for date inputs and storage. */
+export function toLocalDateInputValue(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/** Parse an ISO date-only value as local midnight, avoiding UTC day shifts. */
+export function parseLocalDateInputValue(value: string): Date {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
 export function formatDate(
   dateString: string,
   options: {
@@ -460,10 +474,6 @@ export function calculateSubtotal(items: OrderItemInput[]): number {
   return items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
 }
 
-export function calculateTax(subtotal: number, taxRate = 0.12): number {
-  return roundTo(subtotal * taxRate, 2);
-}
-
 export function calculateDeliveryFee(
   subtotal: number,
   freeDeliveryThreshold = 50000,
@@ -474,14 +484,12 @@ export function calculateDeliveryFee(
 
 export function calculateOrderTotal(
   items: OrderItemInput[],
-  options: { taxRate?: number; freeDeliveryThreshold?: number; deliveryFee?: number } = {}
-): { subtotal: number; tax: number; deliveryFee: number; total: number } {
-  const { taxRate = 0.12, freeDeliveryThreshold = 50000, deliveryFee = 10000 } = options;
+  options: { freeDeliveryThreshold?: number; deliveryFee?: number } = {}
+): { subtotal: number; deliveryFee: number; total: number } {
+  const { freeDeliveryThreshold = 50000, deliveryFee = 10000 } = options;
   const subtotal = calculateSubtotal(items);
-  const tax = calculateTax(subtotal, taxRate);
   const delivery = calculateDeliveryFee(subtotal, freeDeliveryThreshold, deliveryFee);
-  const total = subtotal + tax + delivery;
-  return { subtotal, tax, deliveryFee: delivery, total };
+  return { subtotal, deliveryFee: delivery, total: subtotal + delivery };
 }
 
 // -----------------------------------------------------------------------------

@@ -3,47 +3,87 @@
 // ============================================================================
 
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Trash2, Plus, Minus, Loader2, ArrowLeft, Gift, X } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Trash2, Plus, Minus, ArrowLeft, Gift, X } from 'lucide-react';
 import { Button, Input, Select, Badge, Alert, Card } from '@/components/ui';
-import { formatCurrency, calculateOrderTotal, cn } from '@/lib/utils';
+import { formatCurrency, cn, roundTo } from '@/lib/utils';
 import { useCart } from '@/context';
 import { EmptyState } from '@/components/common';
+import { api } from '@/services/api';
+import type { CartItemWithProduct } from '@/types';
 
 // -----------------------------------------------------------------------------
 // Cart Page
 // -----------------------------------------------------------------------------
 
 export function Cart() {
+  const navigate = useNavigate();
   const { items, itemCount, subtotal, updateQuantity, removeItem, clearCart, isLoading } = useCart();
   const [promoCode, setPromoCode] = useState('');
   const [promoApplied, setPromoApplied] = useState(false);
   const [promoError, setPromoError] = useState('');
+  const [promoDiscount, setPromoDiscount] = useState(0);
+  const [promoDetails, setPromoDetails] = useState<{ name: string; type: string } | null>(null);
+  const [validatingPromo, setValidatingPromo] = useState(false);
 
-  const { tax, deliveryFee, total } = calculateOrderTotal(
-    items.map(item => ({ quantity: item.quantity, unitPrice: item.product?.price || 0 }))
-  );
-  const discount = promoApplied ? subtotal * 0.1 : 0;
+  const discount = promoApplied ? promoDiscount : 0;
+  const total = subtotal - discount;
 
   const isEmpty = items.length === 0;
+  const hasUnavailableItems = items.some(item => item.product?.availabilityStatus !== 'Available');
 
-  const handlePromoApply = (e: React.FormEvent) => {
+  const handlePromoApply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!promoCode.trim()) {
       setPromoError('Please enter a promo code');
       return;
     }
-    // Mock validation
-    if (promoCode.toUpperCase() === 'SWEET10' || promoCode.toUpperCase() === 'WELCOME') {
-      setPromoApplied(true);
-      setPromoError('');
-    } else {
-      setPromoError('Invalid or expired promo code');
+
+    setValidatingPromo(true);
+    setPromoError('');
+
+    try {
+      // Get product IDs and category IDs for validation
+      const productIds = items.map(item => item.productId);
+      const categoryIds = [...new Set(items.map(item => item.product?.categoryId).filter(Boolean))];
+
+      const response = await api.post<{
+        valid: boolean;
+        promotion?: { name: string; type: string };
+        discountAmount: number;
+        error?: string;
+      }>('/promotions/validate', {
+        code: promoCode.trim().toUpperCase(),
+        orderAmount: subtotal,
+        productIds,
+        categoryIds,
+      });
+
+      if (response.data?.valid) {
+        setPromoApplied(true);
+        setPromoDiscount(response.data.discountAmount);
+        setPromoDetails(response.data.promotion || null);
+        setPromoError('');
+      } else {
+        setPromoApplied(false);
+        setPromoDiscount(0);
+        setPromoDetails(null);
+        setPromoError(response.data?.error || 'Invalid or expired promo code');
+      }
+    } catch (error) {
+      setPromoApplied(false);
+      setPromoDiscount(0);
+      setPromoDetails(null);
+      setPromoError(error instanceof Error ? error.message : 'Failed to validate promo code');
+    } finally {
+      setValidatingPromo(false);
     }
   };
 
   const handlePromoRemove = () => {
     setPromoApplied(false);
+    setPromoDiscount(0);
+    setPromoDetails(null);
     setPromoCode('');
     setPromoError('');
   };
@@ -70,15 +110,10 @@ export function Cart() {
                 description="Looks like you haven't added any cakes yet."
                 action={{
                   label: 'Continue Shopping',
-                  onClick: () => {}, // Will be handled by Link
+                  onClick: () => navigate('/catalog'),
                   variant: 'primary',
                 }}
               />
-              <Link to="/catalog">
-                <Button size="lg" rightIcon={<ArrowLeft className="w-5 h-5" />}>
-                  Continue Shopping
-                </Button>
-              </Link>
             </Card>
           </div>
         ) : (
@@ -91,7 +126,7 @@ export function Cart() {
                     <h2 className="text-heading-lg font-medium text-charcoal-900">
                       Cart Items ({itemCount})
                     </h2>
-                    {itemCount > 1 && (
+                    {items.length > 0 && (
                       <Button variant="ghost" size="sm" onClick={clearCart} className="text-error">
                         <Trash2 className="w-4 h-4 mr-1" /> Clear Cart
                       </Button>
@@ -127,7 +162,11 @@ export function Cart() {
                   {promoApplied ? (
                     <Alert variant="success" className="text-body-sm" dismissible onDismiss={handlePromoRemove}>
                       <div className="flex items-center justify-between">
-                        <span>Promo code applied: <strong>{promoCode.toUpperCase()}</strong> - 10% off!</span>
+                        <span>
+                          Promo code applied: <strong>{promoCode.toUpperCase()}</strong>
+                          {promoDetails && <span className="ml-2 text-text-muted">({promoDetails.name})</span>}
+                          {promoDetails?.type === 'free_pickup' ? ' - Free Pickup!' : ` - ${formatCurrency(discount)} off!`}
+                        </span>
                         <Button variant="ghost" size="icon" onClick={handlePromoRemove} aria-label="Remove promo code">
                           <X className="w-4 h-4" />
                         </Button>
@@ -142,8 +181,11 @@ export function Cart() {
                         onChange={e => { setPromoCode(e.target.value.toUpperCase()); setPromoError(''); }}
                         className="flex-1"
                         aria-label="Promo code"
+                        disabled={validatingPromo}
                       />
-                      <Button type="submit">Apply</Button>
+                      <Button type="submit" disabled={validatingPromo}>
+                        {validatingPromo ? 'Validating...' : 'Apply'}
+                      </Button>
                       {promoError && <Alert variant="error" className="w-full mt-2 text-body-sm">{promoError}</Alert>}
                     </form>
                   )}
@@ -171,17 +213,13 @@ export function Cart() {
                     </div>
                     {discount > 0 && (
                       <div className="flex justify-between text-sage-600">
-                        <span>Discount (SWEET10)</span>
+                        <span>Discount ({promoDetails?.name || promoCode.toUpperCase()})</span>
                         <span className="font-medium">-{formatCurrency(discount)}</span>
                       </div>
                     )}
                     <div className="flex justify-between">
-                      <span className="text-text-secondary">Estimated Tax (12%)</span>
-                      <span className="font-medium text-charcoal-900">{formatCurrency(tax)}</span>
-                    </div>
-                    <div className="flex justify-between">
                       <span className="text-text-secondary">Pickup Fee</span>
-                      <span className="font-medium text-charcoal-900">Free</span>
+                      <span className="font-medium text-charcoal-900">{promoDetails?.type === 'free_pickup' ? 'Free' : 'Free'}</span>
                     </div>
 
                     <div className="pt-3 border-t border-border flex justify-between text-heading-sm font-semibold">
@@ -197,7 +235,17 @@ export function Cart() {
                     </div>
                   </Alert>
 
-                  <Button className="w-full" size="lg" onClick={() => console.log('Go to checkout')}>
+                  {hasUnavailableItems && (
+                    <Alert variant="error" className="text-body-sm">
+                      Remove unavailable cakes before continuing to checkout.
+                    </Alert>
+                  )}
+                  <Button
+                    className="w-full"
+                    size="lg"
+                    onClick={() => navigate(promoApplied ? `/checkout?promo=${encodeURIComponent(promoCode.toUpperCase())}` : '/checkout')}
+                    disabled={hasUnavailableItems}
+                  >
                     Proceed to Checkout
                   </Button>
 
@@ -219,7 +267,7 @@ export function Cart() {
 // -----------------------------------------------------------------------------
 
 function CartItem({ item, onUpdateQuantity, onRemove }: {
-  item: any;
+  item: CartItemWithProduct;
   onUpdateQuantity: (id: string, qty: number) => void;
   onRemove: (id: string) => void;
 }) {
@@ -283,7 +331,7 @@ function CartItem({ item, onUpdateQuantity, onRemove }: {
                 variant="ghost"
                 size="icon"
                 onClick={() => onUpdateQuantity(item.cartItemId, item.quantity + 1)}
-                disabled={!isAvailable}
+                disabled={!isAvailable || item.quantity >= 20}
                 aria-label="Increase quantity"
               >
                 <Plus className="w-4 h-4" />

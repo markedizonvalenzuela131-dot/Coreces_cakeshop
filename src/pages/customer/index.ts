@@ -11,3 +11,5 @@ export { OrderSuccess } from './OrderSuccess';
 export { Orders } from './Orders';
 export { OrderDetail } from './OrderDetail';
 export { Profile } from './Profile';
+export { CustomCake } from './CustomCake';
+export { Favorites } from './Favorites';

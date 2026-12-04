@@ -3,6 +3,7 @@
 // ============================================================================
 
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Heart, ShoppingCart, Eye } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { Badge } from '@/components/ui';
@@ -30,6 +31,8 @@ export function ProductCard({
   showActions = true,
   className,
 }: ProductCardProps) {
+  const navigate = useNavigate();
+
   const handleAddToCart = (e: React.MouseEvent) => {
     e.stopPropagation();
     onAddToCart?.(product);
@@ -37,7 +40,11 @@ export function ProductCard({
 
   const handleViewDetails = (e: React.MouseEvent) => {
     e.stopPropagation();
-    onViewDetails?.(product);
+    if (onViewDetails) {
+      onViewDetails(product);
+      return;
+    }
+    navigate(`/product/${encodeURIComponent(product.productId)}`);
   };
 
   const handleToggleFavorite = (e: React.MouseEvent) => {
@@ -54,13 +61,17 @@ export function ProductCard({
             alt={product.productName}
             className="w-full h-full object-cover"
             loading="lazy"
+            onError={event => {
+              event.currentTarget.onerror = null;
+              event.currentTarget.src = '/placeholder-cake.svg';
+            }}
           />
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h3 className="font-medium text-charcoal-900 truncate">{product.productName}</h3>
-              <p className="text-body-sm text-text-muted truncate mt-1">{product.description}</p>
+              <h3 className="font-medium text-sm text-charcoal-900 truncate">{product.productName}</h3>
+              <p className="text-xs text-text-muted truncate mt-1">{product.description}</p>
             </div>
             {product.featured && (
               <Badge variant="secondary" size="sm">Featured</Badge>
@@ -118,13 +129,17 @@ export function ProductCard({
   }
 
   return (
-    <article className={cn('group bg-white rounded-2xl border border-border overflow-hidden transition-all hover:shadow-lg', className)}>
+    <article className={cn('group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-white transition-all hover:-translate-y-1 hover:shadow-lg', className)}>
       <div className="relative aspect-square overflow-hidden">
         <img
           src={product.imageReference}
           alt={product.productName}
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           loading="lazy"
+          onError={event => {
+            event.currentTarget.onerror = null;
+            event.currentTarget.src = '/placeholder-cake.svg';
+          }}
         />
         <div className="absolute top-3 left-3 right-3 flex justify-between">
           {product.featured && (
@@ -157,34 +172,38 @@ export function ProductCard({
         </div>
       </div>
 
-      <div className="p-4 space-y-3">
+      <div className="flex flex-1 flex-col space-y-3 p-4">
         <div>
-          <h3 className="font-medium text-charcoal-900 line-clamp-1">{product.productName}</h3>
-          <p className="text-body-sm text-text-muted line-clamp-2 mt-1">{product.description}</p>
+          <h3 className="min-h-[2.5rem] line-clamp-2 font-medium leading-5 text-sm text-charcoal-900">{product.productName}</h3>
+          <p className="text-xs text-text-muted line-clamp-2 mt-1">{product.description}</p>
         </div>
 
-        <div className="flex items-center justify-between">
+        <div className="flex min-w-0 flex-col gap-1 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-heading-sm font-semibold text-primary">{formatCurrency(product.price)}</p>
-          <span className="text-caption text-text-muted">{product.categoryName}</span>
+          <span className="max-w-full truncate text-caption text-text-muted sm:max-w-[48%]" title={product.categoryName}>
+            {product.categoryName}
+          </span>
         </div>
 
         {showActions && (
-          <div className="flex gap-2 pt-2">
+          <div className="mt-auto flex min-w-0 gap-2 pt-1">
             <Button
               variant="outline"
-              className="flex-1"
+              size="sm"
+              className="min-w-0 flex-1 whitespace-nowrap px-2 text-xs"
               onClick={handleViewDetails}
-              leftIcon={<Eye className="w-4 h-4" />}
+              leftIcon={<Eye className="h-4 w-4 shrink-0" />}
             >
-              View Details
+              Details
             </Button>
             {product.availabilityStatus === 'Available' && onAddToCart && (
               <Button
-                className="flex-1"
+                size="sm"
+                className="min-w-0 flex-1 whitespace-nowrap px-2 text-xs"
                 onClick={handleAddToCart}
-                leftIcon={<ShoppingCart className="w-4 h-4" />}
+                leftIcon={<ShoppingCart className="h-4 w-4 shrink-0" />}
               >
-                Add to Cart
+                Add to cart
               </Button>
             )}
           </div>

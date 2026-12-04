@@ -2,7 +2,7 @@
 // SweetCrumb Bakery - Profile Page (Refactored)
 // ============================================================================
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { User, Mail, Phone, MapPin, Lock, Bell, Shield, Camera, Save, Eye, EyeOff, ChevronLeft } from 'lucide-react';
 import { Button, Input, Avatar, Badge, Alert, Card, Tabs, TabPanels, TabPanel, Select } from '@/components/ui';
@@ -10,10 +10,11 @@ import { FormField, FormInput, FormTextarea, FormSelect, FormSwitch, FormActions
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useAuth } from '@/context';
+import { useAuth, toast } from '@/context';
 import { clsx } from 'clsx';
 import { containerPage } from '@/styles';
 import { cn } from '@/lib/utils';
+import { getCollection, saveCollection } from '@/services/collectionService';
 
 // -----------------------------------------------------------------------------
 // Validation Schemas
@@ -61,6 +62,18 @@ type ProfileFormData = z.infer<typeof profileSchema>;
 type PasswordFormData = z.infer<typeof passwordSchema>;
 type NotificationFormData = z.infer<typeof notificationSchema>;
 type AddressFormData = z.infer<typeof addressSchema>;
+type SavedAddress = AddressFormData & { id: string };
+
+function readStoredValue<T>(key: string, fallback: T): T {
+  const stored = localStorage.getItem(key);
+  if (!stored) return fallback;
+  try {
+    return JSON.parse(stored) as T;
+  } catch (error) {
+    console.error(`Could not read saved ${key} data:`, error);
+    return fallback;
+  }
+}
 
 // -----------------------------------------------------------------------------
 // Profile Page
@@ -78,17 +91,69 @@ export function Profile() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [showAddAddress, setShowAddAddress] = useState(false);
-  const [editingAddress, setEditingAddress] = useState<any>(null);
+  const [editingAddress, setEditingAddress] = useState<SavedAddress | null>(null);
+  const [addresses, setAddresses] = useState<SavedAddress[]>(() =>
+    readStoredValue('corecescake-addresses', [])
+  );
+  const [showOtherSession, setShowOtherSession] = useState(true);
+  const savedProfile = readStoredValue<Partial<ProfileFormData>>('corecescake-profile', {});
+  const savedNotifications = readStoredValue<NotificationFormData>('corecescake-notifications', {
+    emailOrders: true,
+    emailPromotions: false,
+    emailStatusUpdates: true,
+    smsOrders: false,
+    smsPromotions: false,
+  });
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    const loadAddresses = async () => {
+      try {
+        const remoteAddresses = await getCollection<SavedAddress>('customerAddresses');
+        const storedValue = localStorage.getItem('corecescake-addresses');
+        let legacyAddresses: SavedAddress[] = [];
+        if (storedValue) {
+          const parsed: unknown = JSON.parse(storedValue);
+          if (!Array.isArray(parsed)) throw new Error('Saved addresses in this browser have an invalid format.');
+          legacyAddresses = parsed as SavedAddress[];
+        }
+        const merged = [...remoteAddresses];
+        const knownIds = new Set(remoteAddresses.map(address => address.id));
+        for (const address of legacyAddresses) {
+          if (!address || typeof address.id !== 'string' || knownIds.has(address.id)) continue;
+          merged.push(address);
+        }
+        if (merged.length !== remoteAddresses.length) {
+          await saveCollection('customerAddresses', merged);
+        }
+        if (!active) return;
+        setAddresses(merged);
+        if (storedValue) localStorage.removeItem('corecescake-addresses');
+      } catch (error) {
+        if (active) {
+          toast.error(
+            'Could not load saved addresses',
+            error instanceof Error ? error.message : 'Please try again.'
+          );
+        }
+      }
+    };
+    void loadAddresses();
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   // Profile Form
   const profileForm = useForm<ProfileFormData>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
-      firstName: user?.name?.split(' ')[0] || '',
-      lastName: user?.name?.split(' ').slice(1).join(' ') || '',
-      email: user?.email || '',
-      phone: '+63 912 345 6789',
-      address: '123 Main St, Quezon City, Metro Manila 1100',
+      firstName: savedProfile.firstName || user?.name?.split(' ')[0] || '',
+      lastName: savedProfile.lastName || user?.name?.split(' ').slice(1).join(' ') || '',
+      email: savedProfile.email || user?.email || '',
+      phone: savedProfile.phone || '+63 912 345 6789',
+      address: savedProfile.address || '123 Main St, Quezon City, Metro Manila 1100',
     },
   });
 
@@ -105,13 +170,7 @@ export function Profile() {
   // Notification Form
   const notificationForm = useForm<NotificationFormData>({
     resolver: zodResolver(notificationSchema),
-    defaultValues: {
-      emailOrders: true,
-      emailPromotions: false,
-      emailStatusUpdates: true,
-      smsOrders: false,
-      smsPromotions: false,
-    },
+    defaultValues: savedNotifications,
   });
 
   // Address Form
@@ -136,21 +195,43 @@ export function Profile() {
       name: `${data.firstName} ${data.lastName}`,
       email: data.email,
     });
+    localStorage.setItem('corecescake-profile', JSON.stringify(data));
+    toast.success('Profile updated', 'Your account information was saved.');
   };
 
-  const onPasswordSubmit = async (data: PasswordFormData) => {
-    // In real app, call API to change password
-    console.log('Password changed');
+  const onPasswordSubmit = async (_data: PasswordFormData) => {
+    toast.info('Password changes are unavailable with mock authentication.');
     passwordForm.reset();
   };
 
   const onNotificationSubmit = async (data: NotificationFormData) => {
-    // In real app, save notification preferences
-    console.log('Notifications updated');
+    localStorage.setItem('corecescake-notifications', JSON.stringify(data));
+    toast.success('Preferences saved', 'Your notification preferences were updated.');
   };
 
   const onAddressSubmit = async (data: AddressFormData) => {
-    console.log('Address saved:', data);
+    const updatedAddress: SavedAddress = {
+      ...data,
+      id: editingAddress?.id || crypto.randomUUID(),
+    };
+    const nextAddresses = data.isDefault
+      ? addresses.map(address => ({ ...address, isDefault: false }))
+      : [...addresses];
+    const savedAddresses = editingAddress
+      ? nextAddresses.map(address => address.id === editingAddress.id ? updatedAddress : address)
+      : [...nextAddresses, updatedAddress];
+    if (data.isDefault && !savedAddresses.some(address => address.id === updatedAddress.id)) {
+      savedAddresses.push(updatedAddress);
+    }
+    try {
+      await saveCollection('customerAddresses', savedAddresses);
+      setAddresses(savedAddresses);
+      localStorage.removeItem('corecescake-addresses');
+    } catch (error) {
+      toast.error('Address could not be saved', error instanceof Error ? error.message : 'Please try again.');
+      return;
+    }
+    toast.success('Address saved', 'Your delivery address was saved.');
     setShowAddAddress(false);
     setEditingAddress(null);
     addressForm.reset({ label: '', type: 'home', firstName: '', lastName: '', phone: '', address: '', city: '', province: '', zipCode: '', isDefault: false });
@@ -158,13 +239,28 @@ export function Profile() {
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setAvatarPreview(url);
+    if (!file) return;
+    if (!file.type.startsWith('image/') || file.size > 2 * 1024 * 1024) {
+      toast.error('Choose an image smaller than 2 MB.');
+      e.target.value = '';
+      return;
     }
+    const reader = new FileReader();
+    reader.onerror = () => toast.error('Could not read the selected image.');
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        toast.error('Could not read the selected image.');
+        return;
+      }
+      setAvatarPreview(reader.result);
+      void updateProfile({ avatar: reader.result }).catch(() => {
+        toast.error('Could not update your profile photo.');
+      });
+    };
+    reader.readAsDataURL(file);
   };
 
-  const handleEditAddress = (address: any) => {
+  const handleEditAddress = (address: SavedAddress) => {
     setEditingAddress(address);
     addressForm.reset({
       label: address.label,
@@ -172,7 +268,7 @@ export function Profile() {
       firstName: address.firstName,
       lastName: address.lastName,
       phone: address.phone,
-      address: address.street,
+      address: address.address,
       city: address.city,
       province: address.province,
       zipCode: address.zipCode,
@@ -181,40 +277,41 @@ export function Profile() {
     setShowAddAddress(true);
   };
 
+  const handleDeleteAddress = async (addressId: string) => {
+    if (!window.confirm('Delete this saved address?')) return;
+    const nextAddresses = addresses.filter(address => address.id !== addressId);
+    try {
+      await saveCollection('customerAddresses', nextAddresses);
+      setAddresses(nextAddresses);
+      localStorage.removeItem('corecescake-addresses');
+    } catch (error) {
+      toast.error('Address could not be deleted', error instanceof Error ? error.message : 'Please try again.');
+      return;
+    }
+    toast.success('Address deleted');
+  };
+
+  const handleSetDefaultAddress = async (addressId: string) => {
+    const nextAddresses = addresses.map(address => ({
+      ...address,
+      isDefault: address.id === addressId,
+    }));
+    try {
+      await saveCollection('customerAddresses', nextAddresses);
+      setAddresses(nextAddresses);
+      localStorage.removeItem('corecescake-addresses');
+    } catch (error) {
+      toast.error('Default address could not be updated', error instanceof Error ? error.message : 'Please try again.');
+      return;
+    }
+    toast.success('Default address updated');
+  };
+
   const tabs = [
     { id: 'profile', label: 'Profile', icon: <User className="w-4 h-4" /> },
     { id: 'password', label: 'Security', icon: <Lock className="w-4 h-4" /> },
     { id: 'notifications', label: 'Notifications', icon: <Bell className="w-4 h-4" /> },
     { id: 'addresses', label: 'Addresses', icon: <MapPin className="w-4 h-4" /> },
-  ];
-
-  const mockAddresses = [
-    {
-      id: '1',
-      label: 'Home',
-      type: 'home',
-      firstName: 'Maria',
-      lastName: 'Santos',
-      phone: '+63 912 345 6789',
-      street: '123 Main Street, Barangay Central',
-      city: 'Quezon City',
-      province: 'Metro Manila',
-      zipCode: '1100',
-      isDefault: true,
-    },
-    {
-      id: '2',
-      label: 'Work',
-      type: 'work',
-      firstName: 'Maria',
-      lastName: 'Santos',
-      phone: '+63 912 345 6789',
-      street: '456 Business Ave, Makati CBD',
-      city: 'Makati City',
-      province: 'Metro Manila',
-      zipCode: '1200',
-      isDefault: false,
-    },
   ];
 
   return (
@@ -259,12 +356,12 @@ export function Profile() {
                     key={tab.id}
                     role="tab"
                     aria-selected={activeTab === tab.id}
-                    onClick={() => { setActiveTab(tab.id as any); setShowAddAddress(false); setEditingAddress(null); }}
+                    onClick={() => { setActiveTab(tab.id as 'profile' | 'password' | 'notifications' | 'addresses'); setShowAddAddress(false); setEditingAddress(null); }}
                     className={clsx(
                       'w-full flex items-center gap-3 px-4 py-3 rounded-lg text-body-sm font-medium transition-colors',
                       activeTab === tab.id
-                        ? 'bg-primary-light text-primary'
-                        : 'text-text-secondary hover:bg-warm-50 hover:text-text-primary'
+                        ? 'bg-primary-light text-primary dark:bg-primary/20 dark:text-primary'
+                        : 'text-text-secondary hover:bg-warm-50 hover:text-text-primary dark:hover:bg-surface-hover dark:hover:text-text-primary'
                     )}
                   >
                     <span className="flex-shrink-0">{tab.icon}</span>
@@ -274,16 +371,16 @@ export function Profile() {
               </nav>
 
               {/* Account Info */}
-              <div className="p-4 border-t border-border bg-warm-50/50 rounded-b-xl">
+              <div className="p-4 border-t border-border bg-surface-hover/50 rounded-b-xl">
                 <h4 className="text-caption text-text-muted uppercase tracking-wider mb-3">Account Info</h4>
                 <dl className="space-y-2 text-body-sm">
                   <div className="flex justify-between">
                     <dt className="text-text-muted">Member Since</dt>
-                    <dd className="font-medium text-charcoal-900">January 2024</dd>
+                    <dd className="font-medium text-text-primary">January 2024</dd>
                   </div>
                   <div className="flex justify-between">
                     <dt className="text-text-muted">Orders Placed</dt>
-                    <dd className="font-medium text-charcoal-900">12</dd>
+                    <dd className="font-medium text-text-primary">12</dd>
                   </div>
                   <div className="flex justify-between">
                     <dt className="text-text-muted">Total Spent</dt>
@@ -377,7 +474,9 @@ export function Profile() {
                                 <button
                                   type="button"
                                   onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                                  className="text-text-muted hover:text-text-primary"
+                                  className="rounded p-1 text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                  aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'}
+                                  aria-pressed={showCurrentPassword}
                                 >
                                   {showCurrentPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                                 </button>
@@ -399,7 +498,9 @@ export function Profile() {
                                 <button
                                   type="button"
                                   onClick={() => setShowNewPassword(!showNewPassword)}
-                                  className="text-text-muted hover:text-text-primary"
+                                  className="rounded p-1 text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                  aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
+                                  aria-pressed={showNewPassword}
                                 >
                                   {showNewPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                                 </button>
@@ -421,7 +522,9 @@ export function Profile() {
                                 <button
                                   type="button"
                                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                  className="text-text-muted hover:text-text-primary"
+                                  className="rounded p-1 text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                  aria-label={showConfirmPassword ? 'Hide new password confirmation' : 'Show new password confirmation'}
+                                  aria-pressed={showConfirmPassword}
                                 >
                                   {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                                 </button>
@@ -446,7 +549,12 @@ export function Profile() {
                           <p className="font-medium text-charcoal-900">Authenticator App</p>
                           <p className="text-body-sm text-text-muted">Use Google Authenticator, Authy, or similar</p>
                         </div>
-                        <Button variant="outline">Enable 2FA</Button>
+                        <Button
+                          variant="outline"
+                          onClick={() => toast.info('Two-factor authentication is unavailable with mock authentication.')}
+                        >
+                          Enable 2FA
+                        </Button>
                       </div>
                     </div>
                   </Card>
@@ -464,24 +572,26 @@ export function Profile() {
                             <svg className="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
                           </div>
                           <div>
-                            <p className="font-medium text-charcoal-900">Current Device</p>
-                            <p className="text-body-sm text-text-muted">Chrome on Windows • Manila, PH • Active now</p>
+                            <p className="font-medium text-charcoal-900">Current Device (sample)</p>
+                            <p className="text-body-sm text-text-muted">Mock session entry for this frontend demo</p>
                           </div>
                         </div>
                         <Badge variant="success" size="sm">Current</Badge>
                       </div>
-                      <div className="p-6 flex items-center justify-between">
-                        <div className="flex items-center gap-4">
-                          <div className="w-10 h-10 rounded-lg bg-charcoal-100 flex items-center justify-center">
-                            <svg className="w-5 h-5 text-charcoal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                      {showOtherSession && (
+                        <div className="p-6 flex items-center justify-between">
+                          <div className="flex items-center gap-4">
+                            <div className="w-10 h-10 rounded-lg bg-charcoal-100 flex items-center justify-center">
+                              <svg className="w-5 h-5 text-charcoal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                            </div>
+                            <div>
+                              <p className="font-medium text-charcoal-900">iPhone (sample session)</p>
+                              <p className="text-body-sm text-text-muted">Mock session entry for this frontend demo</p>
+                            </div>
                           </div>
-                          <div>
-                            <p className="font-medium text-charcoal-900">iPhone</p>
-                            <p className="text-body-sm text-text-muted">Safari on iOS • Manila, PH • 2 days ago</p>
-                          </div>
+                          <Button variant="ghost" size="sm" className="text-error" onClick={() => setShowOtherSession(false)}>Revoke</Button>
                         </div>
-                        <Button variant="ghost" size="sm" className="text-error">Revoke</Button>
-                      </div>
+                      )}
                     </div>
                   </Card>
                 </div>
@@ -496,42 +606,24 @@ export function Profile() {
                       <p className="text-body-sm text-text-muted mt-1">Choose what emails you'd like to receive.</p>
                     </div>
                     <div className="p-6 space-y-4">
-                      <FormField
+                      <FormSwitch
                         name="emailOrders"
                         control={notificationForm.control}
                         label="Order Confirmations & Updates"
-                      >
-                        {({ field }) => (
-                          <FormSwitch
-                            {...field}
-                            label="Receive emails for order confirmations, status changes, and pickup reminders"
-                          />
-                        )}
-                      </FormField>
-                      <FormField
+                        description="Receive emails for order confirmations, status changes, and pickup reminders"
+                      />
+                      <FormSwitch
                         name="emailPromotions"
                         control={notificationForm.control}
                         label="Promotions & Special Offers"
-                      >
-                        {({ field }) => (
-                          <FormSwitch
-                            {...field}
-                            label="Get notified about seasonal specials, discounts, and new products"
-                          />
-                        )}
-                      </FormField>
-                      <FormField
+                        description="Get notified about seasonal specials, discounts, and new products"
+                      />
+                      <FormSwitch
                         name="emailStatusUpdates"
                         control={notificationForm.control}
                         label="Status Updates"
-                      >
-                        {({ field }) => (
-                          <FormSwitch
-                            {...field}
-                            label="Real-time updates when your order status changes"
-                          />
-                        )}
-                      </FormField>
+                        description="Real-time updates when your order status changes"
+                      />
                     </div>
                   </Card>
 
@@ -541,30 +633,18 @@ export function Profile() {
                       <p className="text-body-sm text-text-muted mt-1">Receive text messages for important updates.</p>
                     </div>
                     <div className="p-6 space-y-4">
-                      <FormField
+                      <FormSwitch
                         name="smsOrders"
                         control={notificationForm.control}
                         label="Order Alerts"
-                      >
-                        {({ field }) => (
-                          <FormSwitch
-                            {...field}
-                            label="SMS for order confirmations and ready-for-pickup notifications"
-                          />
-                        )}
-                      </FormField>
-                      <FormField
+                        description="SMS for order confirmations and ready-for-pickup notifications"
+                      />
+                      <FormSwitch
                         name="smsPromotions"
                         control={notificationForm.control}
                         label="Promotional SMS"
-                      >
-                        {({ field }) => (
-                          <FormSwitch
-                            {...field}
-                            label="Occasional SMS about special deals and flash sales"
-                          />
-                        )}
-                      </FormField>
+                        description="Occasional SMS about special deals and flash sales"
+                      />
                     </div>
                   </Card>
 
@@ -582,8 +662,13 @@ export function Profile() {
                     </Button>
                   </div>
 
-                  <div className="grid sm:grid-cols-2 gap-6">
-                    {mockAddresses.map(address => (
+                  {addresses.length === 0 ? (
+                    <Card className="p-8 text-center">
+                      <p className="text-body text-text-muted">No saved addresses yet. Add one to speed up checkout.</p>
+                    </Card>
+                  ) : (
+                    <div className="grid sm:grid-cols-2 gap-6">
+                      {addresses.map(address => (
                       <Card key={address.id} variant="hover">
                         <div className="p-6">
                           <div className="flex items-start justify-between mb-4">
@@ -597,22 +682,23 @@ export function Profile() {
                               <Button variant="ghost" size="icon" onClick={() => handleEditAddress(address)} aria-label="Edit">
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
                               </Button>
-                              <Button variant="ghost" size="icon" className="text-error" aria-label="Delete">
+                              <Button variant="ghost" size="icon" className="text-error" aria-label={`Delete ${address.label} address`} onClick={() => handleDeleteAddress(address.id)}>
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                               </Button>
                             </div>
                           </div>
                           <p className="text-body text-text-secondary">{address.firstName} {address.lastName}</p>
                           <p className="text-body text-text-secondary mt-1">{address.phone}</p>
-                          <p className="text-body text-text-secondary mt-2">{address.street}</p>
+                          <p className="text-body text-text-secondary mt-2">{address.address}</p>
                           <p className="text-body text-text-secondary">{address.city}, {address.province} {address.zipCode}</p>
                           {!address.isDefault && (
-                            <Button variant="outline" className="mt-4 w-full" size="sm">Set as Default</Button>
+                            <Button variant="outline" className="mt-4 w-full" size="sm" onClick={() => handleSetDefaultAddress(address.id)}>Set as Default</Button>
                           )}
                         </div>
                       </Card>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
 
                   {/* Add/Edit Address Form */}
                   {(showAddAddress || editingAddress) && (
@@ -626,8 +712,9 @@ export function Profile() {
                       <FormLayout onSubmit={addressForm.handleSubmit(onAddressSubmit)}>
                         <FormSection>
                           <div className="grid sm:grid-cols-2 gap-4">
-                            <FormInput name="label" label="Address Label" placeholder="e.g., Home, Work, Parents' House" />
+                            <FormInput control={addressForm.control} name="label" label="Address Label" placeholder="e.g., Home, Work, Parents' House" />
                             <FormSelect
+                              control={addressForm.control}
                               name="type"
                               label="Type"
                               options={[
@@ -638,29 +725,26 @@ export function Profile() {
                             />
                           </div>
                           <div className="grid sm:grid-cols-2 gap-4">
-                            <FormInput name="firstName" label="First Name" />
-                            <FormInput name="lastName" label="Last Name" />
+                            <FormInput control={addressForm.control} name="firstName" label="First Name" />
+                            <FormInput control={addressForm.control} name="lastName" label="Last Name" />
                           </div>
-                          <FormInput name="phone" label="Phone" type="tel" />
-                          <FormInput name="address" label="Street Address" />
+                          <FormInput control={addressForm.control} name="phone" label="Phone" type="tel" />
+                          <FormInput control={addressForm.control} name="address" label="Street Address" />
                           <div className="grid sm:grid-cols-3 gap-4">
-                            <FormInput name="city" label="City" />
+                            <FormInput control={addressForm.control} name="city" label="City" />
                             <FormSelect
+                              control={addressForm.control}
                               name="province"
                               label="Province"
                               options={provinces.map(p => ({ value: p, label: p }))}
                             />
-                            <FormInput name="zipCode" label="ZIP Code" />
+                            <FormInput control={addressForm.control} name="zipCode" label="ZIP Code" />
                           </div>
-                          <FormField
+                          <FormSwitch
                             name="isDefault"
                             control={addressForm.control}
-                            label="Set as default address"
-                          >
-                            {({ field }) => (
-                              <FormSwitch {...field} label="Use this as my default shipping address" />
-                            )}
-                          </FormField>
+                            label="Use this as my default shipping address"
+                          />
                         </FormSection>
                         <FormActions submitText="Save Address" cancelText="Cancel" onCancel={() => { setShowAddAddress(false); setEditingAddress(null); }} />
                       </FormLayout>

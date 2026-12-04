@@ -1,87 +1,43 @@
 // ============================================================================
-// SweetCrumb Bakery - Home Page
+// CorecesCake Bakery - Home Page
 // ============================================================================
 
 import React from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, Truck, Shield, Heart, Sparkles, Cake } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Truck, Shield, Heart, Sparkles, Cake } from 'lucide-react';
 import { Button, Input } from '@/components/ui';
-import { Card, ProductCard } from '@/components/ui';
-import { Section, containerPage } from '@/styles';
+import { Card } from '@/components/ui';
+import { ProductCard } from '@/components/products';
+import { useCart } from '@/context';
+import { toast } from '@/context';
+import { MOCK_CATEGORIES, MOCK_PRODUCTS } from '@/data/mockData';
+import type { ProductRecord } from '@/data/mockData.types';
+import { formatCurrency } from '@/lib/utils';
 
 // -----------------------------------------------------------------------------
-// Mock Data (Replace with API calls)
+// Data from centralized mock data
 // -----------------------------------------------------------------------------
 
-const featuredProducts = [
-  {
-    productId: '1',
-    productName: 'Classic Chocolate Fudge',
-    description: 'Rich dark chocolate cake with velvety fudge frosting',
-    price: 45000, // in cents
-    imageReference: '/cakes/chocolate-fudge.jpg',
-    availabilityStatus: 'Available' as const,
-    categoryName: 'Celebration Cakes',
-  },
-  {
-    productId: '2',
-    productName: 'Strawberry Shortcake',
-    description: 'Light vanilla sponge with fresh strawberries and cream',
-    price: 38000,
-    imageReference: '/cakes/strawberry-shortcake.jpg',
-    availabilityStatus: 'Available' as const,
-    categoryName: 'Celebration Cakes',
-  },
-  {
-    productId: '3',
-    productName: 'Red Velvet Dream',
-    description: 'Classic red velvet with cream cheese frosting',
-    price: 42000,
-    imageReference: '/cakes/red-velvet.jpg',
-    availabilityStatus: 'Available' as const,
-    categoryName: 'Celebration Cakes',
-  },
-  {
-    productId: '4',
-    productName: 'Ube Cheesecake',
-    description: 'Filipino favorite ube halaya with creamy cheesecake',
-    price: 48000,
-    imageReference: '/cakes/ube-cheesecake.jpg',
-    availabilityStatus: 'Available' as const,
-    categoryName: 'Seasonal Specials',
-  },
-];
+const homepageCarouselProducts: ProductRecord[] = ['1', '4', '6']
+  .map(productId => MOCK_PRODUCTS.find(product => product.productId === productId))
+  .filter((product): product is ProductRecord => Boolean(product));
 
-const categories = [
-  {
-    id: '1',
-    name: 'Celebration Cakes',
-    description: 'Birthdays, anniversaries & special occasions',
-    image: '/categories/celebration.jpg',
-    count: 24,
-  },
-  {
-    id: '2',
-    name: 'Wedding Cakes',
-    description: 'Elegant multi-tiered masterpieces',
-    image: '/categories/wedding.jpg',
-    count: 12,
-  },
-  {
-    id: '3',
-    name: 'Cupcakes',
-    description: 'Perfect individual treats',
-    image: '/categories/cupcakes.jpg',
-    count: 36,
-  },
-  {
-    id: '4',
-    name: 'Pastries',
-    description: 'Fresh baked daily',
-    image: '/categories/pastries.jpg',
-    count: 18,
-  },
-];
+const featuredProducts = homepageCarouselProducts;
+
+const categoryImages: Record<string, string> = {
+  'Celebration Cakes': '/cakes/chocolate-fudge.jpg',
+  'Wedding Cakes': '/cakes/white-wedding.jpg',
+  Cupcakes: '/cakes/fresh-muffins.jpg',
+  Pastries: '/cakes/strawberry-shortcake.jpg',
+};
+
+const categories = MOCK_CATEGORIES.slice(0, 4).map(cat => ({
+  id: cat.categoryId,
+  name: cat.categoryName,
+  description: cat.description,
+  image: categoryImages[cat.categoryName] ?? '/placeholder-cake.svg',
+  count: cat.productCount,
+}));
 
 const features = [
   {
@@ -111,40 +67,155 @@ const features = [
 // -----------------------------------------------------------------------------
 
 function Hero() {
+  const [activeSlide, setActiveSlide] = React.useState(0);
+  const [carouselPaused, setCarouselPaused] = React.useState(false);
+  const activeProduct = homepageCarouselProducts[activeSlide];
+
+  React.useEffect(() => {
+    if (carouselPaused || homepageCarouselProducts.length < 2) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const timer = window.setInterval(() => {
+      setActiveSlide(current => (current + 1) % homepageCarouselProducts.length);
+    }, 5500);
+
+    return () => window.clearInterval(timer);
+  }, [carouselPaused]);
+
+  const showPreviousCake = () => {
+    setActiveSlide(current => (current - 1 + homepageCarouselProducts.length) % homepageCarouselProducts.length);
+  };
+
+  const showNextCake = () => {
+    setActiveSlide(current => (current + 1) % homepageCarouselProducts.length);
+  };
+
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-warm-50 to-white py-20 lg:py-32">
+    <section className="customer-hero relative overflow-hidden bg-gradient-to-br from-warm-50 via-cream-50 to-white py-12 text-charcoal-900 sm:py-16 lg:py-20 dark:text-charcoal-50">
+      <div className="pointer-events-none absolute -left-24 top-0 h-72 w-72 rounded-full bg-primary-light/60 blur-3xl" />
       <div className="container-page">
-        <div className="max-w-3xl mx-auto text-center">
-          {/* Decorative element */}
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-primary/5 rounded-full blur-3xl -z-10 lg:w-[800px] lg:h-[800px]" />
+        <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
+          <div className="relative z-10 max-w-2xl">
+            <span className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/10 bg-white/80 px-4 py-2 text-body-sm font-medium text-primary shadow-sm dark:border-border dark:bg-charcoal-800 dark:text-accent">
+              <Cake className="h-4 w-4" />
+              Freshly baked for your special moments
+            </span>
 
-          <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary-light text-primary text-body-sm font-medium mb-6">
-            <Cake className="w-4 h-4" />
-            Fresh Artisan Cakes • Order Online for Pickup
-          </span>
+            <h1 className="mb-5 text-display-xl font-display font-medium text-charcoal-900 text-balance dark:text-charcoal-50">
+              A little sweetness for your{' '}
+              <span className="text-primary dark:text-accent">big moments.</span>
+            </h1>
 
-          <h1 className="text-display-xl lg:text-display-lg font-display font-medium text-charcoal-900 mb-6 text-balance">
-            Sweet Moments Start with{' '}
-            <span className="text-primary">SweetCrumb</span>
-          </h1>
+            <p className="mb-8 max-w-xl text-body-lg text-text-secondary text-pretty dark:text-charcoal-200">
+              Celebrate birthdays, weddings, and everything in between with handcrafted cakes
+              made fresh and finished with care.
+            </p>
 
-          <p className="text-body-lg text-text-secondary mb-8 max-w-2xl mx-auto text-pretty">
-            Discover handcrafted cakes made with love and the finest ingredients.
-            Order online and pick up at our bakery — fresh, beautiful, and unforgettable.
-          </p>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Link to="/catalog">
+                <Button size="lg" rightIcon={<ArrowRight className="h-5 w-5" />}>
+                  Find Your Favorite
+                </Button>
+              </Link>
+              <Link to="/custom-cake">
+                <Button variant="outline" size="lg" className="dark:border-border-strong dark:bg-charcoal-800 dark:text-charcoal-50 dark:hover:bg-charcoal-700">
+                  Create a Custom Cake
+                </Button>
+              </Link>
+            </div>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link to="/catalog">
-              <Button size="lg" rightIcon={<ArrowRight className="w-5 h-5" />}>
-                Browse Our Cakes
-              </Button>
-            </Link>
-            <Link to="/catalog?category=custom">
-              <Button variant="outline" size="lg">
-                Order Custom Cake
-              </Button>
-            </Link>
+            <p className="mt-6 text-body-sm text-text-muted dark:text-charcoal-300">
+              Small-batch baking, beautiful designs, and a whole lot of love in every slice.
+            </p>
           </div>
+
+          {activeProduct && (
+            <div
+              className="relative mx-auto w-full max-w-xl"
+              onMouseEnter={() => setCarouselPaused(true)}
+              onMouseLeave={() => setCarouselPaused(false)}
+              onFocusCapture={() => setCarouselPaused(true)}
+              onBlurCapture={event => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  setCarouselPaused(false);
+                }
+              }}
+              aria-roledescription="carousel"
+              aria-label="Our three customer-favorite cakes"
+            >
+              <div className="absolute -right-6 -top-6 h-36 w-36 rounded-full bg-primary-light/80 sm:h-48 sm:w-48" />
+              <div className="absolute -bottom-8 -left-6 h-40 w-40 rounded-full bg-accent/40 blur-2xl" />
+              <div className="relative aspect-[4/3] overflow-hidden rounded-[2rem] border-4 border-white bg-charcoal-900 shadow-2xl dark:border-charcoal-700">
+                <img
+                  key={activeProduct.productId}
+                  src={activeProduct.imageReference || '/placeholder-cake.svg'}
+                  alt={activeProduct.productName}
+                  className="absolute inset-0 h-full w-full object-cover animate-fade-in"
+                  loading="eager"
+                  onError={event => {
+                    event.currentTarget.onerror = null;
+                    event.currentTarget.src = '/placeholder-cake.svg';
+                  }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-charcoal-900 via-charcoal-900/45 to-transparent" />
+
+                <button
+                  type="button"
+                  onClick={showPreviousCake}
+                  disabled={homepageCarouselProducts.length < 2}
+                  className="absolute left-3 top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-charcoal-900/65 text-white shadow-lg transition hover:bg-primary disabled:opacity-50 sm:left-4"
+                  aria-label="Show previous cake"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={showNextCake}
+                  disabled={homepageCarouselProducts.length < 2}
+                  className="absolute right-3 top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-charcoal-900/65 text-white shadow-lg transition hover:bg-primary disabled:opacity-50 sm:right-4"
+                  aria-label="Show next cake"
+                >
+                  <ArrowRight className="h-5 w-5" />
+                </button>
+
+                <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-5 text-white sm:p-7">
+                  <div key={`${activeProduct.productId}-details`} className="min-w-0 animate-fade-in">
+                    <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-caption font-medium text-white backdrop-blur">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Customer favorite
+                    </span>
+                    <h2 className="line-clamp-2 font-display text-heading-lg font-semibold leading-tight text-white sm:text-display-sm">
+                      {activeProduct.productName}
+                    </h2>
+                    <p className="mt-1 text-body-sm font-medium text-white/90">
+                      {formatCurrency(activeProduct.price)} <span className="text-white/70">· {activeProduct.categoryName}</span>
+                    </p>
+                    <Link
+                      to={`/product/${activeProduct.productId}`}
+                      className="mt-3 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-body-sm font-semibold text-charcoal-900 transition hover:bg-cream-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-charcoal-900"
+                    >
+                      View cake <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </div>
+                  <div className="mb-1 flex shrink-0 items-center gap-1.5" aria-label={`Slide ${activeSlide + 1} of ${homepageCarouselProducts.length}`}>
+                    {homepageCarouselProducts.map((product, index) => (
+                      <button
+                        key={product.productId}
+                        type="button"
+                        onClick={() => setActiveSlide(index)}
+                        className={`h-2.5 rounded-full transition-all ${index === activeSlide ? 'w-7 bg-white' : 'w-2.5 bg-white/55 hover:bg-white/80'}`}
+                        aria-label={`Show cake ${index + 1}: ${product.productName}`}
+                        aria-current={index === activeSlide ? 'true' : undefined}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <p className="sr-only" aria-live="polite">
+                Showing {activeProduct.productName}, cake {activeSlide + 1} of {homepageCarouselProducts.length}.
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </section>
@@ -193,10 +264,18 @@ function Categories() {
             <Link key={category.id} to={`/catalog?category=${category.id}`} className="group">
               <Card variant="hover" className="overflow-hidden h-full">
                 <div className="relative aspect-[4/3] overflow-hidden bg-charcoal-100">
-                  <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-warm-500/10" />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <Cake className="w-16 h-16 text-primary/30 group-hover:text-primary/50 transition-colors" />
-                  </div>
+                  <img
+                    src={category.image}
+                    alt=""
+                    aria-hidden="true"
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-slow group-hover:scale-105"
+                    onError={event => {
+                      event.currentTarget.onerror = null;
+                      event.currentTarget.src = '/placeholder-cake.svg';
+                    }}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-charcoal-900/35 via-transparent to-transparent" />
                 </div>
                 <div className="p-5">
                   <h3 className="text-heading-sm font-medium text-charcoal-900 group-hover:text-primary transition-colors">
@@ -226,7 +305,12 @@ function Categories() {
 // Featured Products Section
 // -----------------------------------------------------------------------------
 
-function FeaturedProducts() {
+interface FeaturedProductsProps {
+  onAddToCart: (product: ProductRecord) => void;
+  onViewDetails: (product: ProductRecord) => void;
+}
+
+function FeaturedProducts({ onAddToCart, onViewDetails }: FeaturedProductsProps) {
   return (
     <section className="section bg-white">
       <div className="container-page">
@@ -242,14 +326,14 @@ function FeaturedProducts() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
           {featuredProducts.map((product) => (
             <ProductCard
               key={product.productId}
               product={product}
               variant="featured"
-              onAddToCart={(p) => console.log('Add to cart:', p)}
-              onQuickView={(p) => console.log('Quick view:', p)}
+              onAddToCart={() => onAddToCart(product)}
+              onViewDetails={() => onViewDetails(product)}
             />
           ))}
         </div>
@@ -274,7 +358,7 @@ function CTA() {
               Let us create a custom cake that tells your story. From elegant weddings to fun birthdays,
               our bakers bring your vision to life.
             </p>
-            <Link to="/catalog?category=custom">
+            <Link to="/custom-cake">
               <Button variant="secondary" size="lg" rightIcon={<ArrowRight className="w-5 h-5" />}>
                 Design Your Cake
               </Button>
@@ -317,7 +401,7 @@ function Testimonials() {
       <div className="container-page">
         <div className="text-center max-w-2xl mx-auto mb-12">
           <h2 className="text-display-md font-display font-medium text-charcoal-900 mb-4">Loved by Our Customers</h2>
-          <p className="text-body text-text-secondary">See what people are saying about SweetCrumb</p>
+          <p className="text-body text-text-secondary">See what people are saying about CorecesCake</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -348,6 +432,26 @@ function Testimonials() {
 // -----------------------------------------------------------------------------
 
 function Newsletter() {
+  const [email, setEmail] = React.useState('');
+
+  const handleSubscribe = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const normalizedEmail = email.trim().toLowerCase();
+    try {
+      const saved = JSON.parse(localStorage.getItem('corecescake-newsletter') || '[]') as string[];
+      if (saved.includes(normalizedEmail)) {
+        toast.info('You are already subscribed.');
+        return;
+      }
+      localStorage.setItem('corecescake-newsletter', JSON.stringify([...saved, normalizedEmail]));
+      toast.success('Thanks for subscribing!');
+      setEmail('');
+    } catch (error) {
+      console.error('Could not save newsletter subscription:', error);
+      toast.error('Could not save your subscription. Please try again.');
+    }
+  };
+
   return (
     <section className="section bg-warm-50">
       <div className="container-page">
@@ -359,12 +463,15 @@ function Newsletter() {
           </div>
           <h2 className="text-display-sm font-display font-medium text-charcoal-900 mb-3">Stay Updated</h2>
           <p className="text-body text-text-muted mb-6">Get the latest cake designs, seasonal specials, and exclusive offers delivered to your inbox.</p>
-          <form className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto" onSubmit={e => e.preventDefault()}>
+          <form className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto" onSubmit={handleSubscribe}>
             <Input
               type="email"
               placeholder="Enter your email"
               className="flex-1"
               aria-label="Email address"
+              value={email}
+              onChange={event => setEmail(event.target.value)}
+              required
             />
             <Button type="submit">Subscribe</Button>
           </form>
@@ -380,12 +487,23 @@ function Newsletter() {
 // -----------------------------------------------------------------------------
 
 export function Home() {
+  const navigate = useNavigate();
+  const { addItem } = useCart();
+
+  const handleAddToCart = (product: ProductRecord) => {
+    addItem(product, 1);
+  };
+
+  const handleViewDetails = (product: ProductRecord) => {
+    navigate(`/product/${product.productId}`);
+  };
+
   return (
     <>
       <Hero />
       <Features />
       <Categories />
-      <FeaturedProducts />
+      <FeaturedProducts onAddToCart={handleAddToCart} onViewDetails={handleViewDetails} />
       <Testimonials />
       <CTA />
       <Newsletter />

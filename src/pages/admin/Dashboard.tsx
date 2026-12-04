@@ -2,14 +2,16 @@
 // SweetCrumb Bakery - Admin Dashboard (Refactored)
 // ============================================================================
 
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Users, ShoppingCart, DollarSign, TrendingUp, Package, AlertTriangle } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Users, ShoppingCart, DollarSign, TrendingUp, Package, AlertTriangle, Download, Calendar } from 'lucide-react';
 import { Card, StatCard, Badge, Button, Table, createOrderColumns, Alert } from '@/components/ui';
 import { formatCurrency, cn } from '@/lib/utils';
 import { clsx } from 'clsx';
-import { useAdminOrders } from '@/hooks';
-import { useProducts } from '@/hooks';
+import { useAdminOrders, useAdminProducts } from '@/hooks';
+import { getCustomerIdentity, getDateWindow, getMetricChange, isInDateWindow, localDateKey } from '@/utils/adminDashboardMetrics';
+import { AreaChartComponent, BarChartComponent, formatters } from '@/components/charts';
+import { downloadCsv } from '@/utils/downloadCsv';
 
 // -----------------------------------------------------------------------------
 // Dashboard Page
@@ -17,25 +19,49 @@ import { useProducts } from '@/hooks';
 
 export function Dashboard() {
   const [dateRange, setDateRange] = useState<'today' | 'week' | 'month' | 'year'>('week');
+  const navigate = useNavigate();
 
-  const { filteredOrders, totalCount: totalOrders } = useAdminOrders();
-  const { products } = useProducts();
+  const {
+    orders,
+    error: ordersError,
+  } = useAdminOrders();
+  const {
+    products,
+    error: productsError,
+  } = useAdminProducts();
 
   const handleDateRangeChange = (range: typeof dateRange) => {
     setDateRange(range);
   };
 
-  // Calculate stats from real data
-  const totalRevenue = filteredOrders.reduce((sum, order) => sum + order.totalAmount, 0);
-  const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
-  const activeCustomers = new Set(filteredOrders.map(o => o.customerName)).size;
+  const rangeWindow = useMemo(() => getDateWindow(dateRange), [dateRange, orders]);
+  const periodOrders = useMemo(
+    () => orders.filter(order => isInDateWindow(order.orderDate, rangeWindow.start, rangeWindow.end)),
+    [orders, rangeWindow]
+  );
+  const previousPeriodOrders = useMemo(
+    () => orders.filter(order => isInDateWindow(order.orderDate, rangeWindow.previousStart, rangeWindow.previousEnd)),
+    [orders, rangeWindow]
+  );
+  const salesOrders = periodOrders.filter(order => order.statusName !== 'Cancelled');
+  const previousSalesOrders = previousPeriodOrders.filter(order => order.statusName !== 'Cancelled');
+  const totalOrders = periodOrders.length;
+  const totalRevenue = salesOrders.reduce((sum, order) => sum + order.totalAmount, 0);
+  const previousRevenue = previousSalesOrders.reduce((sum, order) => sum + order.totalAmount, 0);
+  const avgOrderValue = salesOrders.length > 0 ? totalRevenue / salesOrders.length : 0;
+  const previousAvgOrderValue = previousSalesOrders.length > 0 ? previousRevenue / previousSalesOrders.length : 0;
+  const activeCustomers = new Set(salesOrders.map(getCustomerIdentity)).size;
+  const previousActiveCustomers = new Set(previousSalesOrders.map(getCustomerIdentity)).size;
+  const revenueChange = getMetricChange(totalRevenue, previousRevenue);
+  const ordersChange = getMetricChange(totalOrders, previousPeriodOrders.length);
+  const averageChange = getMetricChange(avgOrderValue, previousAvgOrderValue);
+  const customersChange = getMetricChange(activeCustomers, previousActiveCustomers);
+  const periodName = { today: 'Today', week: 'This Week', month: 'This Month', year: 'This Year' }[dateRange];
 
-  // Recent orders (last 5)
-  const recentOrders = filteredOrders.slice(0, 5);
-
-  // Top products by order count
+  // Recent orders and product performance use only the selected date range.
+  const recentOrders = periodOrders.slice(0, 5);
   const productOrderCounts: Record<string, { orders: number; revenue: number }> = {};
-  filteredOrders.forEach(order => {
+  salesOrders.forEach(order => {
     order.items.forEach(item => {
       if (!productOrderCounts[item.productName]) {
         productOrderCounts[item.productName] = { orders: 0, revenue: 0 };
@@ -49,20 +75,19 @@ export function Dashboard() {
     .sort((a, b) => b.orders - a.orders)
     .slice(0, 5);
 
-  // Low stock products
+  // Low stock products are pulled from the current product records.
   const lowStockProducts = products
     .filter(p => p.availabilityStatus === 'Out of Stock' || p.availabilityStatus === 'Limited')
     .slice(0, 3)
     .map(p => ({
       productName: p.productName,
       category: p.categoryName,
-      stock: p.availabilityStatus === 'Out of Stock' ? 0 : 3,
       status: p.availabilityStatus === 'Out of Stock' ? 'Out of Stock' : 'Low Stock',
     }));
 
-  // Pending pickups today
-  const today = new Date().toISOString().split('T')[0];
-  const pendingPickups = filteredOrders
+  // Pickups are always today's schedule, independent of the selected report range.
+  const today = localDateKey(new Date());
+  const pendingPickups = orders
     .filter(o => o.pickupDate === today && ['Confirmed', 'Preparing'].includes(o.statusName))
     .slice(0, 3)
     .map(o => ({
@@ -72,72 +97,98 @@ export function Dashboard() {
       items: o.itemCount,
     }));
 
+  // Daily chart buckets respect the chosen date range and use the actual order timestamps.
+  const revenueTrendData = useMemo(() => {
+    const dailyMap = new Map<string, { revenue: number; orders: number; customers: Set<string> }>();
+    const firstDay = new Date(rangeWindow.start);
+    firstDay.setHours(0, 0, 0, 0);
+    const lastDay = new Date(rangeWindow.end);
+    lastDay.setHours(0, 0, 0, 0);
+
+    for (const day = new Date(firstDay); day <= lastDay; day.setDate(day.getDate() + 1)) {
+      dailyMap.set(localDateKey(day), { revenue: 0, orders: 0, customers: new Set() });
+    }
+    salesOrders.forEach(order => {
+      const orderDate = new Date(order.orderDate);
+      const key = localDateKey(orderDate);
+      const daily = dailyMap.get(key);
+      if (!daily) return;
+      daily.revenue += order.totalAmount;
+      daily.orders += 1;
+      daily.customers.add(getCustomerIdentity(order));
+    });
+
+    return Array.from(dailyMap.entries()).map(([key, data]) => ({
+      name: new Date(`${key}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+      revenue: data.revenue,
+      orders: data.orders,
+      customers: data.customers.size,
+    }));
+  }, [salesOrders, rangeWindow]);
+
+  // Orders by status for the selected date range.
+  const ordersByStatus = useMemo(() => {
+    const statusMap = new Map<string, number>();
+    periodOrders.forEach(order => {
+      statusMap.set(order.statusName, (statusMap.get(order.statusName) || 0) + 1);
+    });
+    return Array.from(statusMap.entries()).map(([name, value]) => ({ name, value }));
+  }, [periodOrders]);
+
+  const getChangeType = (direction: 'up' | 'down' | 'same') =>
+    direction === 'up' ? 'increase' as const : direction === 'down' ? 'decrease' as const : 'neutral' as const;
   const stats = [
     {
       title: 'Total Revenue',
-      value: totalRevenue,
-      change: '+12.5%',
-      changeType: 'increase' as const,
+      value: formatCurrency(totalRevenue),
+      change: revenueChange.text,
+      changeType: getChangeType(revenueChange.direction),
       icon: <DollarSign className="w-6 h-6" />,
-      trend: [
-        { x: 'Mon', y: 1200000 },
-        { x: 'Tue', y: 1350000 },
-        { x: 'Wed', y: 1100000 },
-        { x: 'Thu', y: 1450000 },
-        { x: 'Fri', y: 1600000 },
-        { x: 'Sat', y: 2100000 },
-        { x: 'Sun', y: 1800000 },
-      ],
+      trend: revenueTrendData.map(point => ({ x: point.name, y: point.revenue })),
     },
     {
       title: 'Total Orders',
-      value: totalOrders,
-      change: '+8.2%',
-      changeType: 'increase' as const,
+      value: totalOrders.toLocaleString(),
+      change: ordersChange.text,
+      changeType: getChangeType(ordersChange.direction),
       icon: <ShoppingCart className="w-6 h-6" />,
-      trend: [
-        { x: 'Mon', y: 35 },
-        { x: 'Tue', y: 42 },
-        { x: 'Wed', y: 38 },
-        { x: 'Thu', y: 48 },
-        { x: 'Fri', y: 55 },
-        { x: 'Sat', y: 72 },
-        { x: 'Sun', y: 52 },
-      ],
+      trend: revenueTrendData.map(point => ({ x: point.name, y: point.orders })),
     },
     {
       title: 'Avg Order Value',
-      value: Math.round(avgOrderValue),
-      change: '-2.1%',
-      changeType: 'decrease' as const,
+      value: formatCurrency(Math.round(avgOrderValue)),
+      change: averageChange.text,
+      changeType: getChangeType(averageChange.direction),
       icon: <TrendingUp className="w-6 h-6" />,
-      trend: [
-        { x: 'Mon', y: 34000 },
-        { x: 'Tue', y: 35000 },
-        { x: 'Wed', y: 36000 },
-        { x: 'Thu', y: 37000 },
-        { x: 'Fri', y: 36500 },
-        { x: 'Sat', y: 38000 },
-        { x: 'Sun', y: 37500 },
-      ],
+      trend: revenueTrendData.map(point => ({
+        x: point.name,
+        y: point.orders > 0 ? point.revenue / point.orders : 0,
+      })),
     },
     {
       title: 'Active Customers',
-      value: activeCustomers,
-      change: '+15.3%',
-      changeType: 'increase' as const,
+      value: activeCustomers.toLocaleString(),
+      change: customersChange.text,
+      changeType: getChangeType(customersChange.direction),
       icon: <Users className="w-6 h-6" />,
-      trend: [
-        { x: 'Mon', y: 110 },
-        { x: 'Tue', y: 115 },
-        { x: 'Wed', y: 118 },
-        { x: 'Thu', y: 122 },
-        { x: 'Fri', y: 125 },
-        { x: 'Sat', y: 128 },
-        { x: 'Sun', y: 128 },
-      ],
+      trend: revenueTrendData.map(point => ({ x: point.name, y: point.customers })),
     },
   ];
+
+  const handleExportReport = () => {
+    downloadCsv(
+      `corecescake-dashboard-${new Date().toISOString().split('T')[0]}.csv`,
+      ['Metric', 'Value'],
+      [
+        ['Date Range', dateRange],
+        ['Total Revenue', totalRevenue],
+        ['Total Orders', totalOrders],
+        ['Average Order Value', Math.round(avgOrderValue)],
+        ['Active Customers', activeCustomers],
+        ...topProducts.map((product, index) => [`Top Product ${index + 1}`, `${product.productName} (${product.orders} orders)`]),
+      ]
+    );
+  };
 
   return (
     <div className="space-y-8">
@@ -145,9 +196,9 @@ export function Dashboard() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-display-md font-display font-medium text-charcoal-900">Dashboard</h1>
-          <p className="text-body text-text-muted mt-1">Overview of your bakery's performance</p>
+          <p className="text-body text-text-muted mt-1">Live performance data · refreshes every 10 seconds</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={dateRange}
             onChange={e => handleDateRangeChange(e.target.value as typeof dateRange)}
@@ -158,11 +209,17 @@ export function Dashboard() {
             <option value="month">This Month</option>
             <option value="year">This Year</option>
           </select>
-          <Button variant="outline" leftIcon={<svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>}>
+          <Button variant="outline" onClick={handleExportReport} leftIcon={<svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>}>
             Export Report
           </Button>
         </div>
       </div>
+
+      {(ordersError || productsError) && (
+        <Alert variant="error" className="mb-6">
+          {ordersError || productsError}
+        </Alert>
+      )}
 
       {/* Alerts */}
       {lowStockProducts.some(p => p.status === 'Out of Stock') && (
@@ -188,13 +245,62 @@ export function Dashboard() {
           <StatCard
             key={index}
             title={stat.title}
-            value={formatCurrency(stat.value)}
+            value={stat.value}
             change={stat.change}
             changeType={stat.changeType}
             icon={stat.icon}
             trend={stat.trend}
           />
         ))}
+      </div>
+
+      {/* Charts Row */}
+      <div className="grid lg:grid-cols-2 gap-6 mb-8">
+        {/* Revenue Trend Chart */}
+        <Card>
+          <div className="p-6 border-b border-border flex items-center justify-between">
+            <h2 className="text-heading-lg font-medium text-charcoal-900">Revenue Trend ({periodName})</h2>
+            <Download className="w-5 h-5 text-text-muted" />
+          </div>
+          <div className="p-6">
+            {revenueTrendData.some(d => d.revenue > 0) ? (
+              <AreaChartComponent
+                data={revenueTrendData}
+                xKey="name"
+                areas={[
+                  { key: 'revenue', name: 'Revenue', color: '#8B5E52', opacity: 0.3 },
+                ]}
+                height={280}
+                formatter={formatters.currencyShort}
+              />
+            ) : (
+              <div className="h-72 flex items-center justify-center text-text-muted">No revenue data for this week</div>
+            )}
+          </div>
+        </Card>
+
+        {/* Orders by Status Chart */}
+        <Card>
+          <div className="p-6 border-b border-border flex items-center justify-between">
+            <h2 className="text-heading-lg font-medium text-charcoal-900">Orders by Status</h2>
+            <Download className="w-5 h-5 text-text-muted" />
+          </div>
+          <div className="p-6">
+            {ordersByStatus.length > 0 ? (
+              <BarChartComponent
+                data={ordersByStatus}
+                xKey="name"
+                bars={[
+                  { key: 'value', name: 'Orders', color: '#D49B88' },
+                ]}
+                height={280}
+                formatter={formatters.number}
+              />
+            ) : (
+              <div className="h-72 flex items-center justify-center text-text-muted">No order data</div>
+            )}
+          </div>
+        </Card>
       </div>
 
       {/* Main Content Grid */}
@@ -211,13 +317,11 @@ export function Dashboard() {
             </div>
             <Table
               columns={createOrderColumns(
-                (order) => console.log('View order:', order),
-                (order) => console.log('Update status:', order)
+                (order) => navigate(`/admin/orders?order=${order.orderId}`),
+                (order) => navigate(`/admin/orders?order=${order.orderId}&action=status`)
               ).slice(0, 6)}
               data={recentOrders}
               keyExtractor={order => order.orderId}
-              striped
-              hoverable
               sortable={false}
               emptyMessage="No recent orders"
             />

@@ -1,10 +1,11 @@
 // ============================================================================
 // SweetCrumb Bakery - useCategories Hook
+// Uses categoryService for data access (mock now, API ready)
 // ============================================================================
 
-import { useState, useMemo, useCallback } from 'react';
-import type { CategoryRecord } from '@/data/mockData.types';
-import { MOCK_CATEGORIES, getCategoryById } from '@/data/mockData';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import type { CakeCategory, CategoryFormData, PaginatedResponse, PaginationParams } from '@/types';
+import { categoryService, type CategoryWithCount } from '@/services/categoryService';
 
 export interface CategoryFilters {
   search?: string;
@@ -12,20 +13,23 @@ export interface CategoryFilters {
 }
 
 export interface UseCategoriesResult {
-  categories: CategoryRecord[];
-  filteredCategories: CategoryRecord[];
+  categories: CategoryWithCount[];
+  filteredCategories: CategoryWithCount[];
   totalCount: number;
   filters: CategoryFilters;
   setFilters: (filters: Partial<CategoryFilters>) => void;
-  getCategoryById: (id: string) => CategoryRecord | undefined;
+  getCategoryById: (id: string) => CategoryWithCount | undefined;
+  getCategoryByIdAsync: (id: string) => Promise<CategoryWithCount | undefined>;
   getCategoryOptions: () => { value: string; label: string }[];
   clearFilters: () => void;
   hasActiveFilters: boolean;
+  isLoading: boolean;
+  error: string | null;
   // Admin CRUD
-  createCategory: (category: Omit<CategoryRecord, 'categoryId' | 'createdAt' | 'updatedAt' | 'productCount'>) => CategoryRecord;
-  updateCategory: (id: string, updates: Partial<CategoryRecord>) => void;
-  deleteCategory: (id: string) => void;
-  reorderCategories: (categoryIds: string[]) => void;
+  createCategory: (category: CategoryFormData) => Promise<CategoryWithCount>;
+  updateCategory: (id: string, updates: Partial<CategoryFormData>) => Promise<void>;
+  deleteCategory: (id: string) => Promise<void>;
+  reorderCategories: (categoryOrders: Array<{ categoryId: string; sortOrder: number }>) => Promise<void>;
 }
 
 const DEFAULT_FILTERS: CategoryFilters = {
@@ -35,7 +39,49 @@ const DEFAULT_FILTERS: CategoryFilters = {
 
 export function useCategories(): UseCategoriesResult {
   const [filters, setFiltersState] = useState<CategoryFilters>(DEFAULT_FILTERS);
-  const [categories, setCategories] = useState<CategoryRecord[]>(MOCK_CATEGORIES);
+  const [categories, setCategories] = useState<CategoryWithCount[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const isFetchingRef = useRef(false);
+
+  // Fetch categories from the API without replacing the current view during polling.
+  const fetchCategories = useCallback(async (silent = false) => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    if (!silent) {
+      setIsLoading(true);
+      setError(null);
+    }
+    try {
+      const response = await categoryService.getAllCategories();
+      setCategories(response.map(category => ({
+        ...category,
+        isActive: category.isActive ?? true,
+        productCount: category.productCount ?? 0,
+      })));
+      setError(null);
+    } catch (err) {
+      setError('Failed to load categories. Check that the API server is running.');
+      if (!silent) console.error('Error fetching categories:', err);
+    } finally {
+      if (!silent) setIsLoading(false);
+      isFetchingRef.current = false;
+    }
+  }, []);
+
+  // Load initially and keep admin category lists current across open tabs.
+  useEffect(() => {
+    void fetchCategories();
+    const refreshQuietly = () => {
+      if (document.visibilityState === 'visible') void fetchCategories(true);
+    };
+    const interval = window.setInterval(refreshQuietly, 10_000);
+    window.addEventListener('focus', refreshQuietly);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', refreshQuietly);
+    };
+  }, [fetchCategories]);
 
   // Apply filters
   const filteredCategories = useMemo(() => {
@@ -62,7 +108,7 @@ export function useCategories(): UseCategoriesResult {
         result.sort((a, b) => b.sortOrder - a.sortOrder);
         break;
       case 'product-count-desc':
-        result.sort((a, b) => b.productCount - a.productCount);
+        result.sort((a, b) => (b.productCount || 0) - (a.productCount || 0));
         break;
     }
 
@@ -81,52 +127,103 @@ export function useCategories(): UseCategoriesResult {
 
   const hasActiveFilters = Boolean(filters.search);
 
-  // Admin CRUD operations
-  const createCategory = useCallback(
-    (categoryData: Omit<CategoryRecord, 'categoryId' | 'createdAt' | 'updatedAt' | 'productCount'>): CategoryRecord => {
-      const maxSortOrder = Math.max(...categories.map((c) => c.sortOrder), 0);
-      const newCategory: CategoryRecord = {
-        ...categoryData,
-        categoryId: `cat-${Date.now()}`,
-        sortOrder: maxSortOrder + 1,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        productCount: 0,
+  // Synchronous version (read from loaded state)
+  const getCategoryById = useCallback((id: string) => {
+    return categories.find(c => c.categoryId === id);
+  }, [categories]);
+
+  // Async version (fetch from service)
+  const getCategoryByIdAsync = useCallback(async (id: string) => {
+    try {
+      const category = await categoryService.getCategory(id);
+      return {
+        ...category,
+        isActive: category.isActive ?? true,
+        productCount: category.productCount ?? 0,
       };
-      setCategories((prev) => [...prev, newCategory]);
-      return newCategory;
-    },
-    [categories]
-  );
-
-  const updateCategory = useCallback((id: string, updates: Partial<CategoryRecord>) => {
-    setCategories((prev) =>
-      prev.map((category) =>
-        category.categoryId === id
-          ? { ...category, ...updates, updatedAt: new Date().toISOString() }
-          : category
-      )
-    );
-  }, []);
-
-  const deleteCategory = useCallback((id: string) => {
-    setCategories((prev) => prev.filter((category) => category.categoryId !== id));
-  }, []);
-
-  const reorderCategories = useCallback((categoryIds: string[]) => {
-    setCategories((prev) => {
-      const categoryMap = new Map(prev.map((c) => [c.categoryId, c]));
-      return categoryIds.map((id, index) => {
-        const category = categoryMap.get(id);
-        if (!category) return null;
-        return { ...category, sortOrder: index + 1, updatedAt: new Date().toISOString() };
-      }).filter(Boolean) as CategoryRecord[];
-    });
+    } catch {
+      return undefined;
+    }
   }, []);
 
   const getCategoryOptions = useCallback(() => {
     return categories.map((c) => ({ value: c.categoryId, label: c.categoryName }));
   }, [categories]);
+
+  // Admin CRUD operations
+  const createCategory = useCallback(
+    async (categoryData: CategoryFormData): Promise<CategoryWithCount> => {
+      try {
+        const created = await categoryService.createCategory(categoryData);
+        const category: CategoryWithCount = {
+          ...created,
+          isActive: created.isActive ?? true,
+          productCount: created.productCount ?? 0,
+        };
+        setCategories(prev => [...prev, category]);
+        return category;
+      } catch (err) {
+        console.error('Error creating category:', err);
+        throw err;
+      }
+    },
+    []
+  );
+
+  const updateCategory = useCallback(
+    async (id: string, updates: Partial<CategoryFormData>) => {
+      try {
+        await categoryService.updateCategory(id, updates);
+        // Update local state
+        setCategories((prev) =>
+          prev.map((category) =>
+            category.categoryId === id
+              ? { ...category, ...updates, updatedAt: new Date().toISOString() }
+              : category
+          )
+        );
+      } catch (err) {
+        console.error('Error updating category:', err);
+        throw err;
+      }
+    },
+    []
+  );
+
+  const deleteCategory = useCallback(
+    async (id: string) => {
+      try {
+        await categoryService.deleteCategory(id);
+        setCategories((prev) => prev.filter((category) => category.categoryId !== id));
+      } catch (err) {
+        console.error('Error deleting category:', err);
+        throw err;
+      }
+    },
+    []
+  );
+
+  const reorderCategories = useCallback(
+    async (categoryOrders: Array<{ categoryId: string; sortOrder: number }>) => {
+      try {
+        await categoryService.reorderCategories(categoryOrders);
+        setCategories((prev) => {
+          const orderById = new Map(categoryOrders.map(item => [item.categoryId, item.sortOrder]));
+          const updatedAt = new Date().toISOString();
+          return prev.map(category => {
+            const sortOrder = orderById.get(category.categoryId);
+            return sortOrder === undefined
+              ? category
+              : { ...category, sortOrder, updatedAt };
+          });
+        });
+      } catch (err) {
+        console.error('Error reordering categories:', err);
+        throw err;
+      }
+    },
+    []
+  );
 
   return {
     categories,
@@ -135,9 +232,12 @@ export function useCategories(): UseCategoriesResult {
     filters,
     setFilters,
     getCategoryById,
+    getCategoryByIdAsync,
     getCategoryOptions,
     clearFilters,
     hasActiveFilters,
+    isLoading,
+    error,
     createCategory,
     updateCategory,
     deleteCategory,

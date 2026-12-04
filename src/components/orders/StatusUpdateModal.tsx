@@ -2,19 +2,20 @@
 // SweetCrumb Bakery - StatusUpdateModal Component
 // ============================================================================
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle, XCircle, Loader2 } from 'lucide-react';
 import { Modal } from '@/components/ui';
-import { Button } from '@/components/ui';
+import { Button, Textarea } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import type { OrderStatusName } from '@/types';
+import { canTransitionOrderStatus } from '@/utils/orderStore';
 
 interface StatusUpdateModalProps {
   isOpen: boolean;
   onClose: () => void;
   orderId: string;
   currentStatus: OrderStatusName;
-  onUpdate: (status: OrderStatusName) => Promise<void>;
+  onUpdate: (status: OrderStatusName, reason?: string) => Promise<void>;
   title?: string;
 }
 
@@ -47,10 +48,21 @@ export function StatusUpdateModal({
   const [selectedStatus, setSelectedStatus] = useState<OrderStatusName>(currentStatus);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cancellationReason, setCancellationReason] = useState('');
+
+  useEffect(() => {
+    setSelectedStatus(currentStatus);
+    setCancellationReason('');
+    setError(null);
+  }, [currentStatus, orderId, isOpen]);
 
   const handleSubmit = async () => {
     if (selectedStatus === currentStatus) {
       onClose();
+      return;
+    }
+    if (selectedStatus === 'Cancelled' && !cancellationReason.trim()) {
+      setError('Please enter a reason for cancelling this order.');
       return;
     }
 
@@ -58,7 +70,7 @@ export function StatusUpdateModal({
     setError(null);
 
     try {
-      await onUpdate(selectedStatus);
+      await onUpdate(selectedStatus, cancellationReason.trim() || undefined);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update status');
@@ -67,21 +79,8 @@ export function StatusUpdateModal({
     }
   };
 
-  const isValidTransition = (from: OrderStatusName, to: OrderStatusName): boolean => {
-    // Define valid status transitions
-    const transitions: Record<OrderStatusName, OrderStatusName[]> = {
-      Pending: ['Confirmed', 'Cancelled'],
-      Confirmed: ['Preparing', 'Cancelled'],
-      Preparing: ['Ready for Pickup', 'Cancelled'],
-      'Ready for Pickup': ['Completed', 'Cancelled'],
-      Completed: [],
-      Cancelled: [],
-    };
-    return transitions[from]?.includes(to) ?? false;
-  };
-
   const validStatuses = STATUS_OPTIONS.filter(s =>
-    s.value === currentStatus || isValidTransition(currentStatus, s.value)
+    s.value === currentStatus || canTransitionOrderStatus(currentStatus, s.value)
   );
 
   return (
@@ -110,6 +109,17 @@ export function StatusUpdateModal({
             <span className="font-medium text-charcoal-900 capitalize">{currentStatus}</span>
           </div>
         </div>
+
+        {selectedStatus === 'Cancelled' && (
+          <Textarea
+            label="Cancellation reason"
+            value={cancellationReason}
+            onChange={event => setCancellationReason(event.target.value)}
+            placeholder="Explain why this order is being cancelled"
+            rows={3}
+            required
+          />
+        )}
 
         {/* New Status Selection */}
         <div>

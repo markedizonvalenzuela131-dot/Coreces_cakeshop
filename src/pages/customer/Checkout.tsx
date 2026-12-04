@@ -2,22 +2,26 @@
 // SweetCrumb Bakery - Checkout Page (Refactored)
 // ============================================================================
 
-import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { ChevronRight, Check, MapPin, Clock, CreditCard, Truck, Shield, AlertCircle, Loader2 } from 'lucide-react';
 import { Button, Input, Select, RadioGroup, Switch, Badge, Alert, Card } from '@/components/ui';
 import { FormField, FormInput, FormTextarea, FormSelect, FormSwitch, FormActions, FormSection, FormLayout } from '@/components/forms';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useCart } from '@/context';
 import { useAuth } from '@/context';
-import { formatCurrency, formatDate, formatTime, cn, calculateOrderTotal } from '@/lib/utils';
+import { toast } from '@/context';
+import { useCheckoutDraft } from '@/context';
+import { formatCurrency, formatDate, formatTime, cn, roundTo } from '@/lib/utils';
 import { clsx } from 'clsx';
 import { containerPage } from '@/styles';
 import { saveStoredOrder, type StoredOrder } from '@/utils/orderStore';
 import { usePickupSchedules } from '@/hooks';
+import type { PickupScheduleRecord } from '@/data/mockData.types';
 import { EmptyState } from '@/components/common';
+import { api } from '@/services/api';
 
 // -----------------------------------------------------------------------------
 // Validation Schema
@@ -30,6 +34,7 @@ const checkoutSchema = z.object({
 
   // Pickup
   pickupScheduleId: z.string().min(1, 'Please select a pickup schedule'),
+  paymentMethod: z.enum(['Cash on Pickup', 'GCash', 'Bank Transfer']),
 
   // Billing/Delivery
   firstName: z.string().min(1, 'First name is required'),
@@ -58,66 +63,236 @@ const provinces = [
 
 export function Checkout() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { items, subtotal, itemCount, clearCart } = useCart();
-  const { user, isAuthenticated } = useAuth();
+  const { user, role, isAuthenticated } = useAuth();
+  const { state: draftState, updateField, clearDraft } = useCheckoutDraft();
   const [currentStep, setCurrentStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitLockRef = useRef(false);
+  const orderPlacedRef = useRef(false);
 
-  const { getAvailableSlots, timeSlots } = usePickupSchedules();
-  const [availableSchedules, setAvailableSchedules] = useState<any[]>([]);
+  const {
+    schedules,
+    isLoading: pickupSchedulesLoading,
+    error: pickupSchedulesError,
+    refreshSchedules,
+  } = usePickupSchedules();
+
+  const availableSchedules = useMemo(() => {
+    const dateTimeParts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Manila',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(new Date());
+    const dateTime = Object.fromEntries(dateTimeParts.map(part => [part.type, part.value]));
+    const todayValue = `${dateTime.year}-${dateTime.month}-${dateTime.day}`;
+    const currentTime = `${dateTime.hour}:${dateTime.minute}`;
+    const lastPickupDateValue = new Date(Date.UTC(
+      Number(dateTime.year), Number(dateTime.month) - 1, Number(dateTime.day) + 14
+    )).toISOString().slice(0, 10);
+
+    return schedules.filter((schedule) => {
+      if (!schedule.availabilityFlag || schedule.currentOrders >= schedule.maxOrders) return false;
+      if (schedule.preferredDate < todayValue || schedule.preferredDate > lastPickupDateValue) return false;
+      if (schedule.preferredDate > todayValue) return true;
+
+      const startTime = schedule.preferredTime.split('-')[0];
+      return /^([01]\d|2[0-3]):[0-5]\d$/.test(startTime) && startTime > currentTime;
+    }).sort((a, b) => {
+      const dateCompare = a.preferredDate.localeCompare(b.preferredDate);
+      return dateCompare || a.preferredTime.localeCompare(b.preferredTime);
+    });
+  }, [schedules]);
+
+  // Promo code state
+  const [promoCode, setPromoCode] = useState(searchParams.get('promo')?.trim().toUpperCase() || '');
+  const [promoValidated, setPromoValidated] = useState(false);
+  const [promoDiscount, setPromoDiscount] = useState(0);
+  const [promoDetails, setPromoDetails] = useState<{ name: string; type: string } | null>(null);
+  const [validatingPromo, setValidatingPromo] = useState(false);
+
+  // Validate promo code on mount or when promo code changes
+  useEffect(() => {
+    const code = searchParams.get('promo')?.trim().toUpperCase();
+    if (code) {
+      setPromoCode(code);
+      validatePromoCode(code);
+    }
+  }, [searchParams]);
+
+  const validatePromoCode = async (code: string) => {
+    if (!code) {
+      setPromoValidated(false);
+      setPromoDiscount(0);
+      setPromoDetails(null);
+      return;
+    }
+
+    setValidatingPromo(true);
+    try {
+      const productIds = items.map(item => item.productId);
+      const categoryIds = [...new Set(items.map(item => item.product?.categoryId).filter(Boolean))];
+
+      const response = await api.post<{
+        valid: boolean;
+        promotion?: { name: string; type: string };
+        discountAmount: number;
+        error?: string;
+      }>('/promotions/validate', {
+        code,
+        orderAmount: subtotal,
+        productIds,
+        categoryIds,
+      });
+
+      if (response.data?.valid) {
+        setPromoValidated(true);
+        setPromoDiscount(response.data.discountAmount);
+        setPromoDetails(response.data.promotion || null);
+      } else {
+        setPromoValidated(false);
+        setPromoDiscount(0);
+        setPromoDetails(null);
+      }
+    } catch (error) {
+      setPromoValidated(false);
+      setPromoDiscount(0);
+      setPromoDetails(null);
+    } finally {
+      setValidatingPromo(false);
+    }
+  };
 
   // Calculate order totals
-  const orderItems = items.map(item => ({
-    quantity: item.quantity,
-    unitPrice: item.product?.price || 0,
-  }));
-  const { tax, deliveryFee, total } = calculateOrderTotal(orderItems);
+  const discount = promoValidated ? promoDiscount : 0;
+  const discountedSubtotal = subtotal - discount;
+  const total = discountedSubtotal;
 
   const isEmpty = items.length === 0;
 
   // Redirect if cart empty
   useEffect(() => {
-    if (isEmpty) navigate('/cart');
+    if (isEmpty && !orderPlacedRef.current) navigate('/cart');
   }, [isEmpty, navigate]);
 
-  // Load available pickup schedules
-  useEffect(() => {
-    // Get available slots for the next 14 days
-    const today = new Date();
-    const allSlots: any[] = [];
-    for (let i = 1; i <= 14; i++) {
-      const date = new Date(today);
-      date.setDate(today.getDate() + i);
-      const dateStr = date.toISOString().split('T')[0];
-      const slots = getAvailableSlots(dateStr);
-      allSlots.push(...slots);
-    }
-    setAvailableSchedules(allSlots);
-  }, [getAvailableSlots]);
-
-  // Pre-fill form if user logged in
+  // Pre-fill form if user logged in or from draft
   const defaultValues: Partial<CheckoutFormData> = React.useMemo(() => {
+    // Check draft first
+    const draft = draftState.draft;
+    if (draft) {
+      return {
+        email: draft.email,
+        phone: draft.phone,
+        pickupScheduleId: draft.pickupScheduleId,
+        paymentMethod: draft.paymentMethod || 'Cash on Pickup',
+        firstName: draft.firstName,
+        lastName: draft.lastName,
+        address: draft.address,
+        city: draft.city,
+        province: draft.province,
+        zipCode: draft.zipCode,
+        remarks: draft.remarks,
+        terms: draft.terms,
+      };
+    }
+    // Fall back to user data
     if (user && isAuthenticated) {
       return {
         email: user.email,
         firstName: user.name?.split(' ')[0] || '',
         lastName: user.name?.split(' ').slice(1).join(' ') || '',
+        paymentMethod: 'Cash on Pickup',
       };
     }
-    return {};
-  }, [user, isAuthenticated]);
+    return { paymentMethod: 'Cash on Pickup' };
+  }, [user, isAuthenticated, draftState.draft]);
 
   const {
+    control,
     register,
     handleSubmit,
     watch,
     setValue,
+    trigger,
+    reset,
     formState: { errors, isValid },
   } = useForm<CheckoutFormData>({
     resolver: zodResolver(checkoutSchema),
-    defaultValues,
+    defaultValues: {
+      email: '',
+      phone: '',
+      pickupScheduleId: '',
+      paymentMethod: 'Cash on Pickup',
+      firstName: '',
+      lastName: '',
+      address: '',
+      city: '',
+      province: '',
+      zipCode: '',
+      remarks: '',
+      terms: false,
+      ...defaultValues,
+    },
     mode: 'onChange',
   });
+
+  const draftHydratedRef = useRef(false);
+  useEffect(() => {
+    if (draftState.isLoading || draftHydratedRef.current) return;
+    draftHydratedRef.current = true;
+    if (draftState.draft) reset(defaultValues);
+  }, [draftState.isLoading, draftState.draft, defaultValues, reset]);
+
+  // Auto-save form data to draft
+  const watchedEmail = watch('email');
+  const watchedPhone = watch('phone');
+  const watchedPickupScheduleId = watch('pickupScheduleId');
+  const watchedFirstName = watch('firstName');
+  const watchedLastName = watch('lastName');
+  const watchedAddress = watch('address');
+  const watchedCity = watch('city');
+  const watchedProvince = watch('province');
+  const watchedZipCode = watch('zipCode');
+  const watchedRemarks = watch('remarks');
+  const watchedTerms = watch('terms');
+  const watchedPaymentMethod = watch('paymentMethod');
+
+  useEffect(() => {
+    updateField('email', watchedEmail);
+    updateField('phone', watchedPhone);
+    updateField('pickupScheduleId', watchedPickupScheduleId);
+    updateField('firstName', watchedFirstName);
+    updateField('lastName', watchedLastName);
+    updateField('address', watchedAddress);
+    updateField('city', watchedCity);
+    updateField('province', watchedProvince);
+    updateField('zipCode', watchedZipCode);
+    updateField('remarks', watchedRemarks ?? '');
+    updateField('terms', watchedTerms);
+    updateField('paymentMethod', watchedPaymentMethod);
+    updateField('step', currentStep);
+  }, [
+    watchedEmail,
+    watchedPhone,
+    watchedPickupScheduleId,
+    watchedFirstName,
+    watchedLastName,
+    watchedAddress,
+    watchedCity,
+    watchedProvince,
+    watchedZipCode,
+    watchedRemarks,
+    watchedTerms,
+    watchedPaymentMethod,
+    currentStep,
+    updateField,
+  ]);
 
   const pickupScheduleId = watch('pickupScheduleId');
   const selectedSchedule = availableSchedules.find(s => s.pickupScheduleId === pickupScheduleId);
@@ -129,14 +304,57 @@ export function Checkout() {
     { id: 4, label: 'Review', icon: '✓' },
   ];
 
-  const onSubmit = async (data: CheckoutFormData) => {
-    setSubmitting(true);
-    try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 2000));
+  const onInvalidSubmit = (formErrors: FieldErrors<CheckoutFormData>) => {
+    const invalidFields = Object.keys(formErrors) as Array<keyof CheckoutFormData>;
+    const firstInvalidField = invalidFields[0];
+    const fieldSteps: Partial<Record<keyof CheckoutFormData, number>> = {
+      email: 1,
+      phone: 1,
+      pickupScheduleId: 2,
+      paymentMethod: 3,
+      firstName: 3,
+      lastName: 3,
+      address: 3,
+      city: 3,
+      province: 3,
+      zipCode: 3,
+      remarks: 3,
+      terms: 3,
+    };
+    const firstError = firstInvalidField ? formErrors[firstInvalidField] : undefined;
+    const message = typeof firstError?.message === 'string'
+      ? firstError.message
+      : 'Please review the required checkout information and try again.';
 
-      const orderId = `ORD-${Date.now()}`;
-      const schedule = selectedSchedule ?? availableSchedules[0];
+    if (firstInvalidField) setCurrentStep(fieldSteps[firstInvalidField] ?? 1);
+    setSubmitError(message);
+    toast.error(message);
+  };
+
+  const onSubmit = async (data: CheckoutFormData) => {
+    if (submitLockRef.current) return;
+    if (!isAuthenticated || role !== 'customer' || !user?.id) {
+      toast.error('Please sign in with a customer account before placing your order.');
+      navigate(`/login?redirect=${encodeURIComponent('/checkout')}`, { replace: true });
+      return;
+    }
+
+    if (!selectedSchedule) {
+      setValue('pickupScheduleId', '', { shouldValidate: true });
+      setCurrentStep(2);
+      const message = 'That pickup time is no longer available. Please choose another slot.';
+      setSubmitError(message);
+      toast.error(message);
+      return;
+    }
+
+    submitLockRef.current = true;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const orderId = `ORD-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const schedule = selectedSchedule;
+      // Keep item prices undiscounted; the order summary applies the promotion once.
       const orderItems = items.map(item => ({
         productId: item.productId,
         productName: item.product?.productName || 'Cake',
@@ -147,9 +365,14 @@ export function Checkout() {
       }));
       const order: StoredOrder = {
         orderId,
+        customerId: user.id,
         orderDate: new Date().toISOString(),
         totalAmount: total,
-        statusName: 'Confirmed',
+        discountAmount: promoValidated ? discount : 0,
+        promoCode: promoValidated ? promoCode : undefined,
+        statusName: 'Pending',
+        paymentMethod: data.paymentMethod,
+        paymentStatus: 'Pending',
         customerName: `${data.firstName} ${data.lastName}`,
         pickupDate: schedule.preferredDate,
         pickupTime: schedule.preferredTime,
@@ -166,37 +389,43 @@ export function Checkout() {
         pickupSchedule: schedule,
         statusHistory: [
           { status: 'Pending', date: new Date().toISOString(), note: 'Order placed' },
-          { status: 'Confirmed', date: new Date().toISOString(), note: 'Confirmed automatically' },
         ],
       };
-      saveStoredOrder(order);
+      await saveStoredOrder(order);
+      orderPlacedRef.current = true;
       clearCart();
+      clearDraft(); // Clear draft on successful order
       navigate(`/order-success/${orderId}?new=true`);
     } catch (error) {
       console.error('Checkout failed:', error);
+      const message = error instanceof Error ? error.message : 'Could not place your order. Please try again.';
+      setSubmitError(message);
+      toast.error(message);
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
 
-  const goToStep = (step: number) => {
-    // Only allow going back or to next step if current is valid
-    if (step < currentStep || currentStep === 1 || (currentStep === 2 && pickupScheduleId)) {
-      setCurrentStep(step);
-    }
-  };
-
-  const nextStep = () => {
+  const nextStep = async () => {
     if (currentStep < 4) {
-      // Validate current step fields
       const stepFields = {
         1: ['email', 'phone'],
         2: ['pickupScheduleId'],
-        3: ['firstName', 'lastName', 'address', 'city', 'province', 'zipCode'],
+        3: ['firstName', 'lastName', 'address', 'city', 'province', 'zipCode', 'paymentMethod', 'terms'],
       };
-      const fieldsToValidate = stepFields[currentStep as keyof typeof stepFields] || [];
-      // In real app, trigger validation for these fields
-      setCurrentStep(currentStep + 1);
+      const fieldsToValidate = stepFields[currentStep as keyof typeof stepFields] as Array<keyof CheckoutFormData>;
+      if (await trigger(fieldsToValidate)) {
+        setCurrentStep(currentStep + 1);
+      }
+    }
+  };
+
+  const goToStep = (step: number) => {
+    if (step < currentStep) {
+      setCurrentStep(step);
+    } else if (step === currentStep + 1) {
+      void nextStep();
     }
   };
 
@@ -237,11 +466,32 @@ export function Checkout() {
               </React.Fragment>
             ))}
           </div>
+
+          {/* Draft Resume Indicator */}
+          {draftState.draft && currentStep === 1 && (
+            <div className="mt-4 p-3 bg-warm-50 border border-warm-200 rounded-lg flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <svg className="w-5 h-5 text-warm-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span className="text-body-sm text-warm-700">You have a saved draft from your previous session.</span>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => clearDraft()}>
+                Discard Draft
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 
       <div className="container-page py-8">
-        <FormLayout onSubmit={handleSubmit(onSubmit)}>
+        <FormLayout onSubmit={handleSubmit(onSubmit, onInvalidSubmit)}>
+          {submitError && (
+            <Alert variant="error" role="alert" className="mb-4">
+              {submitError}
+            </Alert>
+          )}
+
           {/* Step 1: Contact Info */}
           {currentStep === 1 && (
             <div className="grid lg:grid-cols-3 gap-8 animate-fade-in">
@@ -249,6 +499,7 @@ export function Checkout() {
                 <FormSection title="Contact Information" description="We'll send order confirmation and updates to this email.">
                   <div className="grid sm:grid-cols-2 gap-4">
                     <FormInput
+                      control={control}
                       name="email"
                       label="Email Address"
                       type="email"
@@ -256,6 +507,7 @@ export function Checkout() {
                       leftIcon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>}
                     />
                     <FormInput
+                      control={control}
                       name="phone"
                       label="Phone Number"
                       type="tel"
@@ -268,7 +520,7 @@ export function Checkout() {
 
               {/* Order Summary Sidebar */}
               <div className="lg:col-span-1">
-                <OrderSummarySidebar items={items} subtotal={subtotal} tax={tax} total={total} />
+                <OrderSummarySidebar items={items} itemCount={itemCount} subtotal={subtotal} discount={discount} promoCode={promoCode} promoDetails={promoDetails} total={total} />
               </div>
             </div>
           )}
@@ -278,7 +530,22 @@ export function Checkout() {
             <div className="grid lg:grid-cols-3 gap-8 animate-fade-in">
               <div className="lg:col-span-2 space-y-6">
                 <FormSection title="Pickup Schedule" description="Select your preferred pickup date and time. Pickup is free at our bakery.">
-                  {availableSchedules.length === 0 ? (
+                  {pickupSchedulesLoading ? (
+                    <div role="status" className="py-10 text-center text-body text-text-muted">
+                      Loading available pickup times…
+                    </div>
+                  ) : pickupSchedulesError ? (
+                    <Alert variant="error" className="flex items-center justify-between gap-3">
+                      <span>We couldn’t load pickup times from the bakery. {pickupSchedulesError}</span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => { void refreshSchedules().catch(() => undefined); }}
+                      >
+                        Retry
+                      </Button>
+                    </Alert>
+                  ) : availableSchedules.length === 0 ? (
                     <EmptyState
                       illustration="custom"
                       icon={<Clock className="w-12 h-12 text-charcoal-200" />}
@@ -322,7 +589,7 @@ export function Checkout() {
               </div>
 
               <div className="lg:col-span-1">
-                <OrderSummarySidebar items={items} subtotal={subtotal} tax={tax} total={total} />
+                <OrderSummarySidebar items={items} itemCount={itemCount} subtotal={subtotal} discount={discount} promoCode={promoCode} promoDetails={promoDetails} total={total} />
               </div>
             </div>
           )}
@@ -333,24 +600,26 @@ export function Checkout() {
               <div className="lg:col-span-2 space-y-6">
                 <FormSection title="Billing Address" description="Address for receipt and order records.">
                   <div className="grid sm:grid-cols-2 gap-4">
-                    <FormInput name="firstName" label="First Name" placeholder="Juan" />
-                    <FormInput name="lastName" label="Last Name" placeholder="Dela Cruz" />
+                    <FormInput control={control} name="firstName" label="First Name" placeholder="Juan" />
+                    <FormInput control={control} name="lastName" label="Last Name" placeholder="Dela Cruz" />
                   </div>
-                  <FormInput name="address" label="Street Address" placeholder="123 Main Street, Barangay" />
+                  <FormInput control={control} name="address" label="Street Address" placeholder="123 Main Street, Barangay" />
                   <div className="grid sm:grid-cols-3 gap-4">
-                    <FormInput name="city" label="City" placeholder="Quezon City" />
+                    <FormInput control={control} name="city" label="City" placeholder="Quezon City" />
                     <FormSelect
+                      control={control}
                       name="province"
                       label="Province"
                       options={provinces.map(p => ({ value: p, label: p }))}
                       placeholder="Select province"
                     />
-                    <FormInput name="zipCode" label="ZIP Code" placeholder="1100" type="text" />
+                    <FormInput control={control} name="zipCode" label="ZIP Code" placeholder="1100" type="text" />
                   </div>
                 </FormSection>
 
                 <FormSection title="Order Notes (Optional)" description="Special instructions for your order.">
                   <FormTextarea
+                    control={control}
                     name="remarks"
                     label=""
                     placeholder="e.g., Please write 'Happy Birthday Maria' on the cake box, or any dietary notes..."
@@ -358,8 +627,22 @@ export function Checkout() {
                   />
                 </FormSection>
 
+                <FormSection title="Payment Method" description="No payment is processed during this mock checkout.">
+                  <FormSelect
+                    control={control}
+                    name="paymentMethod"
+                    label="Choose a payment method"
+                    options={[
+                      { value: 'Cash on Pickup', label: 'Cash on Pickup' },
+                      { value: 'GCash', label: 'GCash (mock)' },
+                      { value: 'Bank Transfer', label: 'Bank Transfer (mock)' },
+                    ]}
+                  />
+                </FormSection>
+
                 <FormSection title="Terms & Conditions">
                   <FormSwitch
+                    control={control}
                     name="terms"
                     label="I agree to the Terms of Service and Privacy Policy"
                     description="By placing this order, you confirm that all information is accurate and you accept our policies."
@@ -368,7 +651,7 @@ export function Checkout() {
               </div>
 
               <div className="lg:col-span-1">
-                <OrderSummarySidebar items={items} subtotal={subtotal} tax={tax} total={total} />
+                <OrderSummarySidebar items={items} itemCount={itemCount} subtotal={subtotal} discount={discount} promoCode={promoCode} promoDetails={promoDetails} total={total} />
               </div>
             </div>
           )}
@@ -416,6 +699,13 @@ export function Checkout() {
                 />
 
                 <ReviewSection
+                  title="Payment Method"
+                  content={<p>{watch('paymentMethod')}</p>}
+                  editHref="#"
+                  onEdit={() => goToStep(3)}
+                />
+
+                <ReviewSection
                   title="Order Notes"
                   content={
                     <p>{watch('remarks') || <span className="text-text-muted">No special instructions</span>}</p>
@@ -449,8 +739,10 @@ export function Checkout() {
               <div className="lg:col-span-1">
                 <OrderSummarySidebar
                   items={items}
+                  itemCount={itemCount}
                   subtotal={subtotal}
-                  tax={tax}
+                  discount={discount}
+                  promoCode={promoCode}
                   total={total}
                   showDetails={true}
                 />
@@ -464,7 +756,7 @@ export function Checkout() {
                 >
                   <div className="w-full">
                     <p className="text-caption text-text-muted text-center">
-                      By placing your order, you agree to our <a href="#" className="text-primary hover:underline">Terms of Service</a>.
+                      By placing your order, you agree to the CorecesCake terms and pickup/delivery policy.
                     </p>
                   </div>
                 </FormActions>
@@ -476,13 +768,14 @@ export function Checkout() {
           {currentStep < 4 && (
             <div className="flex justify-between pt-6 border-t border-border mt-8">
               <Button
+                type="button"
                 variant="outline"
                 onClick={() => goToStep(currentStep - 1)}
                 disabled={currentStep === 1}
               >
                 Back
               </Button>
-              <Button onClick={nextStep} disabled={submitting}>
+              <Button type="button" onClick={nextStep} disabled={submitting}>
                 {currentStep === 3 ? 'Review Order' : 'Continue'}
                 <ChevronRight className="w-5 h-5" />
               </Button>
@@ -555,7 +848,7 @@ function ReviewSection({ title, content, onEdit }: {
           <p className="text-caption text-text-muted uppercase tracking-wider">{title}</p>
           <div className="mt-1">{content}</div>
         </div>
-        <Button variant="ghost" size="sm" onClick={onEdit}>
+        <Button type="button" variant="ghost" size="sm" onClick={onEdit}>
           Edit
         </Button>
       </div>
@@ -567,42 +860,50 @@ function ReviewSection({ title, content, onEdit }: {
 // Order Summary Sidebar
 // -----------------------------------------------------------------------------
 
-function OrderSummarySidebar({ items, subtotal, tax, total, showDetails = false }: {
+function OrderSummarySidebar({ items, itemCount, subtotal, discount, promoCode, promoDetails, total, showDetails = false }: {
   items: any[];
+  itemCount: number;
   subtotal: number;
-  tax: number;
+  discount: number;
+  promoCode?: string;
+  promoDetails?: { name: string; type: string } | null;
   total: number;
   showDetails?: boolean;
 }) {
+  const displayPromoName = promoDetails?.name || promoCode;
+  const isFreePickup = promoDetails?.type === 'free_pickup';
+
   return (
-    <Card className="sticky top-24 space-y-4">
+    <Card className={clsx(showDetails ? 'relative' : 'sticky top-24', 'space-y-4')}>
       <div className="p-6 border-b border-border">
         <h3 className="text-heading-lg font-medium text-charcoal-900">Order Summary</h3>
       </div>
 
       <div className="p-6 space-y-4">
         <div className="flex justify-between text-body">
-          <span className="text-text-secondary">Subtotal ({items.length} items)</span>
+          <span className="text-text-secondary">Subtotal ({itemCount} items)</span>
           <span className="font-medium text-charcoal-900">{formatCurrency(subtotal)}</span>
         </div>
 
-        <div className="flex justify-between text-body">
-          <span className="text-text-secondary">Estimated Tax (12%)</span>
-          <span className="font-medium text-charcoal-900">{formatCurrency(tax)}</span>
-        </div>
+        {discount > 0 && (
+          <div className="flex justify-between text-body text-sage-600">
+            <span>Discount ({displayPromoName})</span>
+            <span className="font-medium">{isFreePickup ? 'Free Pickup' : `-${formatCurrency(discount)}`}</span>
+          </div>
+        )}
 
         <div className="flex justify-between text-body">
           <span className="text-text-secondary">Pickup Fee</span>
-          <span className="font-medium text-charcoal-900 text-sage-600">Free</span>
+          <span className="font-medium text-charcoal-900 text-sage-600">{isFreePickup ? 'Free (Promo)' : 'Free'}</span>
+        </div>
+
+        <div className="pt-3 border-t border-border flex justify-between text-heading-sm font-semibold">
+          <span>Total</span>
+          <span className="text-primary">{formatCurrency(total)}</span>
         </div>
 
         {showDetails && (
           <>
-            <div className="pt-3 border-t border-border flex justify-between text-heading-sm font-semibold">
-              <span>Total</span>
-              <span className="text-primary">{formatCurrency(total)}</span>
-            </div>
-
             <Alert variant="info" className="text-body-sm">
               <div className="flex items-center gap-2">
                 <Truck className="w-4 h-4" />

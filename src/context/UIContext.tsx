@@ -113,7 +113,10 @@ export const useUIStore = create<UIState>()(
       },
       toggleTheme: () => {
         const { theme } = get();
-        const newTheme = theme === 'light' ? 'dark' : theme === 'dark' ? 'system' : 'light';
+        const isDark = theme === 'dark' || (
+          theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches
+        );
+        const newTheme = isDark ? 'light' : 'dark';
         set({ theme: newTheme });
         applyTheme(newTheme);
       },
@@ -193,13 +196,12 @@ export const useUIStore = create<UIState>()(
 
 function applyTheme(theme: 'light' | 'dark' | 'system'): void {
   const root = document.documentElement;
+  const isDark = theme === 'system'
+    ? window.matchMedia('(prefers-color-scheme: dark)').matches
+    : theme === 'dark';
 
-  if (theme === 'system') {
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    root.classList.toggle('dark', prefersDark);
-  } else {
-    root.classList.toggle('dark', theme === 'dark');
-  }
+  root.classList.toggle('dark', isDark);
+  root.dataset.theme = isDark ? 'dark' : 'light';
 }
 
 function lockBodyScroll(): void {
@@ -235,6 +237,7 @@ if (typeof window !== 'undefined') {
     const { theme } = useUIStore.getState();
     if (theme === 'system') {
       document.documentElement.classList.toggle('dark', e.matches);
+      document.documentElement.dataset.theme = e.matches ? 'dark' : 'light';
     }
   });
 }

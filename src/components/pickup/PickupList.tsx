@@ -3,7 +3,7 @@
 // ============================================================================
 
 import React, { useMemo } from 'react';
-import { Calendar, Clock, CheckCircle, AlertCircle, XCircle, ChevronDown, ChevronUp } from 'lucide-react';
+import { Calendar, Clock, CheckCircle, AlertCircle, XCircle, Pencil, Trash2 } from 'lucide-react';
 import { Table, type Column } from '@/components/ui';
 import { Badge } from '@/components/ui';
 import { Button } from '@/components/ui';
@@ -13,6 +13,7 @@ import type { PickupScheduleRecord } from '@/data/mockData.types';
 export interface PickupListProps {
   schedules: PickupScheduleRecord[];
   onSelectSlot?: (schedule: PickupScheduleRecord) => void;
+  onDeleteSlot?: (schedule: PickupScheduleRecord) => void;
   onToggleAvailability?: (schedule: PickupScheduleRecord) => void;
   view?: 'customer' | 'admin';
   className?: string;
@@ -21,6 +22,7 @@ export interface PickupListProps {
 export function PickupList({
   schedules,
   onSelectSlot,
+  onDeleteSlot,
   onToggleAvailability,
   view = 'customer',
   className,
@@ -181,21 +183,40 @@ export function PickupList({
     {
       key: 'actions',
       header: 'Actions',
-      width: '120px',
+      width: '160px',
       align: 'center',
       accessor: (schedule) => (
-        <div className="flex items-center justify-center gap-2">
+        <div className="flex items-center justify-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => onSelectSlot?.(schedule)}
+            aria-label={`Edit pickup slot on ${schedule.preferredDate}`}
+            title="Edit slot"
+          >
+            <Pencil className="w-4 h-4" />
+          </Button>
           <Button
             variant="ghost"
             size="icon"
             onClick={() => onToggleAvailability?.(schedule)}
             aria-label={schedule.availabilityFlag ? 'Mark unavailable' : 'Mark available'}
+            title={schedule.availabilityFlag ? 'Mark unavailable' : 'Mark available'}
           >
             {schedule.availabilityFlag ? (
               <XCircle className="w-4 h-4 text-red-600" />
             ) : (
               <CheckCircle className="w-4 h-4 text-green-600" />
             )}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => onDeleteSlot?.(schedule)}
+            aria-label={`Delete pickup slot on ${schedule.preferredDate}`}
+            title="Delete slot"
+          >
+            <Trash2 className="w-4 h-4 text-red-600" />
           </Button>
         </div>
       ),
@@ -207,8 +228,6 @@ export function PickupList({
       columns={columns}
       data={schedules}
       keyExtractor={s => s.pickupScheduleId}
-      striped
-      hoverable
       sortable
       emptyMessage="No pickup schedules found"
       className={className}

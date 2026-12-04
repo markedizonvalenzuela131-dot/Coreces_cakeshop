@@ -1,0 +1,190 @@
+// ============================================================================
+// CorecesCake Bakery - Utils Barrel Export
+// Explicit exports to avoid duplicate conflicts
+// ============================================================================
+
+// From cn.ts - primary utility functions
+export { cn } from './cn';
+export {
+  debounce,
+  throttle,
+  deepClone,
+  isEmpty,
+  get,
+  set,
+  sleep,
+  retry,
+  capitalizeWords,
+  randomColor
+} from './cn';
+
+// From formatters.ts - formatting utilities
+export {
+  formatCurrency as formatCurrencyFormatter,
+  formatCurrencyRaw,
+  formatCurrencyCompact,
+  formatPrice,
+  formatPriceCompact,
+  formatNumber,
+  formatCompactNumber,
+  formatPercentage,
+  formatRatio,
+  formatDate as formatDateFormatter,
+  formatDateTime as formatDateTimeFormatter,
+  formatTime as formatTimeFormatter,
+  formatRelativeTime,
+  formatTimeSlot,
+  parseTimeSlot,
+  slugify as slugifyFormatter,
+  truncate as truncateFormatter,
+  capitalize,
+  titleCase,
+  camelCase,
+  kebabCase,
+  snakeCase,
+  getInitials as getInitialsFormatter,
+  generateId as generateIdFormatter,
+  generateOrderId,
+  generateTrackingNumber,
+  formatFileSize as formatFileSizeFormatter,
+} from './formatters';
+
+// From validators.ts - validation utilities
+export {
+  required,
+  minLength,
+  maxLength,
+  minValue,
+  maxValue,
+  pattern,
+  email,
+  phone,
+  url,
+  strongPassword,
+  username,
+  zipCode,
+  creditCard,
+  cardExpiry,
+  cvv,
+  isValidDate,
+  isFutureDate,
+  isPastDate,
+  dateRange,
+  minAge,
+  fileSize,
+  fileType,
+  fileExtension,
+  imageDimensions,
+  validateField,
+  validateForm,
+  createValidator,
+  validators
+} from './validators';
+
+// From currencyUtils.ts - currency/money utilities
+export {
+  centsToCurrency,
+  currencyToCents,
+  formatMoney,
+  formatCurrency as formatCurrencyCents,
+  formatCurrencyCompact as formatCurrencyCompactCents,
+  parseCurrency,
+  calculatePercentageDiscount,
+  calculateFixedDiscount,
+  applyDiscount,
+  calculateDeliveryFee,
+  calculateOrderTotal,
+  convertCurrency,
+  getExchangeRate,
+  setExchangeRate,
+  formatPrice as formatPriceCents,
+  formatPriceRange
+} from './currencyUtils';
+
+// From dateUtils.ts - date/time utilities
+export {
+  now,
+  parseISODate,
+  parseLocalDate,
+  toLocalDateInputValue,
+  toLocalDateTimeInputValue,
+  formatDate as formatDateUtils,
+  formatDateTime as formatDateTimeUtils,
+  formatTime as formatTimeUtils,
+  formatRelativeTime as formatRelativeTimeUtils,
+  formatTimeAgo,
+  formatTimeUntil,
+  formatTimeSlot as formatTimeSlotUtils,
+  parseTimeSlot as parseTimeSlotUtils,
+  format24to12,
+  format12to24,
+  addDays,
+  addWeeks,
+  addMonths,
+  addYears,
+  subDays,
+  startOfDay,
+  endOfDay,
+  startOfWeek,
+  endOfWeek,
+  startOfMonth,
+  endOfMonth,
+  startOfYear,
+  endOfYear,
+  isSameDay,
+  isToday,
+  isTomorrow,
+  isYesterday,
+  isThisWeek,
+  isThisMonth,
+  isThisYear,
+  isPast,
+  isFuture,
+  isBefore,
+  isAfter,
+  isBetween,
+  differenceInDays,
+  differenceInHours,
+  differenceInMinutes,
+  differenceInSeconds
+} from './dateUtils';
+
+// From helpers.ts - additional helpers
+export {
+  clamp,
+  roundTo,
+  groupBy,
+  sortBy,
+  uniqueBy,
+  chunk,
+  formatNumber as formatNumberHelper,
+  formatCompactNumber as formatCompactNumberHelper,
+  slugify as slugifyHelper,
+  truncate as truncateHelper,
+  capitalize as capitalizeHelper,
+  titleCase as titleCaseHelper,
+  generateId as generateIdHelper,
+  generateOrderId as generateOrderIdHelper,
+  isValidEmail,
+  isValidPhone,
+  isValidUrl,
+  formatFileSize as formatFileSizeHelper,
+  getFileExtension,
+  isImageFile,
+  createObjectUrl,
+  revokeObjectUrl,
+  getFromLocalStorage,
+  setToLocalStorage,
+  removeFromLocalStorage,
+  calculateSubtotal,
+  parseQueryString,
+  ORDER_STATUS_COLORS,
+  ORDER_STATUS_ICONS,
+  AVAILABILITY_COLORS,
+  getOrderStatusColor,
+  getAvailabilityColor,
+  getStatusProgress
+} from './helpers';
+
+// From constants.ts
+export * from './constants';

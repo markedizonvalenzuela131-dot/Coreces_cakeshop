@@ -1,15 +1,15 @@
 // ============================================================================
-// SweetCrumb Bakery - Order Success Page (Refactored)
+// CorecesCake Bakery - Order Success Page (Refactored)
 // ============================================================================
 
-import React, { useEffect } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle, Truck, Clock, MapPin, Phone, Mail, Download, Share2 } from 'lucide-react';
 import { Button, Badge, Card, Alert, StatusBadge } from '@/components/ui';
-import { formatCurrency, formatDate, formatTime, cn } from '@/lib/utils';
+import { formatCurrency, formatDate, formatTime, cn, downloadFile, toCalendarDate, escapeCalendarText } from '@/lib/utils';
 import { clsx } from 'clsx';
 import { containerPage } from '@/styles';
 import { getStoredOrder } from '@/utils/orderStore';
+import { toast, useAuth } from '@/context';
 
 // -----------------------------------------------------------------------------
 // Order Success Page
@@ -18,20 +18,72 @@ import { getStoredOrder } from '@/utils/orderStore';
 export function OrderSuccess() {
   const { orderId } = useParams();
   const [searchParams] = useSearchParams();
+  const { user, role, isAuthenticated } = useAuth();
   const isNewOrder = searchParams.get('new') === 'true';
 
   const storedOrder = orderId ? getStoredOrder(orderId) : undefined;
-  const order = storedOrder
-    ? {
-        ...storedOrder,
-        pickupSchedule: storedOrder.pickupSchedule,
-      }
+  const order = storedOrder &&
+    isAuthenticated &&
+    role === 'customer' &&
+    storedOrder.customerId === user?.id
+    ? storedOrder
     : null;
+  const orderSubtotal = order?.items.reduce((sum, item) => sum + item.lineTotal, 0) || 0;
+  const discount = order?.discountAmount || 0;
 
-  useEffect(() => {
-    // Track conversion event
-    console.log('Order confirmed:', orderId);
-  }, [orderId]);
+  const downloadCalendarEvent = () => {
+    if (!order) return;
+    try {
+      const [startTime, endTime] = order.pickupSchedule.preferredTime.split('-');
+      const event = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//CorecesCake Bakery//Pickup//EN',
+        'BEGIN:VEVENT',
+        `UID:${order.orderId}@corecescake`,
+        `DTSTAMP:${toCalendarDate(new Date().toISOString().slice(0, 10), '00:00')}`,
+        `DTSTART:${toCalendarDate(order.pickupSchedule.preferredDate, startTime)}`,
+        `DTEND:${toCalendarDate(order.pickupSchedule.preferredDate, endTime || startTime)}`,
+        `SUMMARY:${escapeCalendarText(`CorecesCake pickup - ${order.orderId}`)}`,
+        `DESCRIPTION:${escapeCalendarText(`Pick up order ${order.orderId} from CorecesCake Bakery.`)}`,
+        'END:VEVENT',
+        'END:VCALENDAR',
+      ].join('\r\n');
+      downloadFile(`${order.orderId}-pickup.ics`, event, 'text/calendar;charset=utf-8');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not create the calendar event');
+    }
+  };
+
+  const shareOrder = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'My CorecesCake Order', url: window.location.href });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(window.location.href);
+        toast.success('Order link copied to clipboard');
+      } else {
+        toast.error('Sharing is not supported by this browser');
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name !== 'AbortError') {
+        toast.error('Could not share this order');
+      }
+    }
+  };
+
+  const copyOrderLink = async () => {
+    try {
+      if (!navigator.clipboard) {
+        toast.error('Clipboard access is not supported by this browser');
+        return;
+      }
+      await navigator.clipboard.writeText(window.location.href);
+      toast.success('Order link copied to clipboard');
+    } catch {
+      toast.error('Could not copy the order link');
+    }
+  };
 
   if (!order) {
     return (
@@ -40,9 +92,11 @@ export function OrderSuccess() {
           <Card>
             <div className="p-8 text-center">
               <CheckCircle className="w-10 h-10 mx-auto text-primary mb-3" />
-              <h1 className="text-heading-lg font-medium text-charcoal-900 mb-2">Order Confirmed!</h1>
-              <p className="text-body text-text-muted mb-6">Your order has been placed successfully.</p>
-              <Link to="/catalog"><Button>Continue Shopping</Button></Link>
+              <h1 className="text-heading-lg font-medium text-charcoal-900 mb-2">Order not found</h1>
+              <p className="text-body text-text-muted mb-6">
+                This order is not available in your account.
+              </p>
+              <Link to="/orders"><Button>Back to My Orders</Button></Link>
             </div>
           </Card>
         </div>
@@ -76,10 +130,7 @@ export function OrderSuccess() {
 
           {isNewOrder && (
             <Alert variant="success" className="mt-6 max-w-md mx-auto">
-              <div className="flex items-center gap-2">
-                <CheckCircle className="w-5 h-5" />
-                <span>A confirmation email has been sent to {order.customer.email}</span>
-              </div>
+              <span>Order details are saved in this browser for {order.customer.email}.</span>
             </Alert>
           )}
         </div>
@@ -106,7 +157,9 @@ export function OrderSuccess() {
                   </div>
                   <div>
                     <p className="text-caption text-text-muted uppercase tracking-wider">Payment Status</p>
-                    <p className="text-body font-medium text-sage-600">Paid</p>
+                    <p className="text-body font-medium text-warning">
+                      {order.paymentMethod || 'Cash on Pickup'} · {order.paymentStatus || 'Pending'}
+                    </p>
                   </div>
                   <div>
                     <p className="text-caption text-text-muted uppercase tracking-wider">Items</p>
@@ -136,7 +189,7 @@ export function OrderSuccess() {
                     </div>
                     <div>
                       <p className="text-caption text-text-muted uppercase tracking-wider">Location</p>
-                      <p className="text-body text-text-secondary">SweetCrumb Bakery, 123 Baker Street, Manila</p>
+                      <p className="text-body text-text-secondary">CorecesCake Bakery, 123 Baker Street, Manila</p>
                     </div>
                     <div>
                       <p className="text-caption text-text-muted uppercase tracking-wider">Notes</p>
@@ -150,7 +203,7 @@ export function OrderSuccess() {
                     <Clock className="w-5 h-5 text-primary" />
                     <span className="text-body-sm text-text-secondary">Please arrive within your 1-hour pickup window</span>
                   </div>
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" onClick={downloadCalendarEvent}>
                     <Download className="w-4 h-4 mr-1" /> Save to Calendar
                   </Button>
                 </div>
@@ -187,18 +240,20 @@ export function OrderSuccess() {
               <div className="p-6 space-y-3">
                 <div className="flex justify-between text-body">
                   <span className="text-text-secondary">Subtotal</span>
-                  <span className="font-medium text-charcoal-900">{formatCurrency(order.items.reduce((a, b) => a + b.lineTotal, 0))}</span>
+                  <span className="font-medium text-charcoal-900">{formatCurrency(orderSubtotal)}</span>
                 </div>
-                <div className="flex justify-between text-body">
-                  <span className="text-text-secondary">Tax (12%)</span>
-                  <span className="font-medium text-charcoal-900">{formatCurrency(Math.round(order.items.reduce((a, b) => a + b.lineTotal, 0) * 0.12))}</span>
-                </div>
+                {discount > 0 && (
+                  <div className="flex justify-between text-body">
+                    <span className="text-text-secondary">Discount ({order.promoCode || 'Promo'})</span>
+                    <span className="font-medium text-sage-600">-{formatCurrency(discount)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-body">
                   <span className="text-text-secondary text-sage-600">Pickup Fee</span>
                   <span className="font-medium text-sage-600">Free</span>
                 </div>
                 <div className="pt-3 border-t border-border flex justify-between text-heading-sm font-semibold">
-                  <span>Total Paid</span>
+                  <span>Order Total</span>
                   <span className="text-primary">{formatCurrency(order.totalAmount)}</span>
                 </div>
               </div>
@@ -211,12 +266,12 @@ export function OrderSuccess() {
             <Card>
               <div className="p-6">
                 <h3 className="text-heading-md font-medium text-charcoal-900 mb-4">Share Your Order</h3>
-                <p className="text-body-sm text-text-muted mb-4">Let others know about your SweetCrumb treat!</p>
+                <p className="text-body-sm text-text-muted mb-4">Let others know about your CorecesCake treat!</p>
                 <div className="flex gap-2">
-                  <Button variant="outline" className="flex-1" onClick={() => navigator.share?.({ title: 'My SweetCrumb Order', url: window.location.href })}>
+                  <Button variant="outline" className="flex-1" onClick={shareOrder}>
                     <Share2 className="w-4 h-4 mr-1" /> Share
                   </Button>
-                  <Button variant="ghost" onClick={() => navigator.clipboard.writeText(window.location.href)}>
+                  <Button variant="ghost" onClick={copyOrderLink}>
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 012-2h10a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V5z" /></svg>
                   </Button>
                 </div>

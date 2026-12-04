@@ -1,0 +1,644 @@
+{
+  "summary": {
+    "currentFiles": 95,
+    "targetFiles": 142,
+    "filesToMove": 23,
+    "filesToCreate": 47,
+    "filesToUpdate": 31,
+    "newFolders": 5
+  },
+  "newFolderStructure": [
+    "src/components/admin",
+    "src/services",
+    "src/constants",
+    "src/components/layout/CustomerLayout.tsx",
+    "src/components/layout/Footer.tsx",
+    "src/components/layout/Sidebar.tsx"
+  ],
+  "filesToMove": [
+    {
+      "source": "src/components/categories/CategoryForm.tsx",
+      "destination": "src/components/admin/CategoryForm.tsx",
+      "reason": "Admin-specific component, move to admin folder"
+    },
+    {
+      "source": "src/components/categories/CategoryTable.tsx",
+      "destination": "src/components/admin/CategoryTable.tsx",
+      "reason": "Admin-specific component, move to admin folder"
+    },
+    {
+      "source": "src/components/categories/index.ts",
+      "destination": "src/components/admin/categories/index.ts",
+      "reason": "Admin-specific component barrel export"
+    },
+    {
+      "source": "src/components/common/StatCard.tsx",
+      "destination": "src/components/admin/StatsCard.tsx",
+      "reason": "Rename to StatsCard and move to admin folder (admin-specific)"
+    },
+    {
+      "source": "src/components/pickup/PickupCalendar.tsx",
+      "destination": "src/components/pickup/PickupCalendar.tsx",
+      "reason": "Already in correct location, keep as-is"
+    },
+    {
+      "source": "src/components/pickup/PickupForm.tsx",
+      "destination": "src/components/pickup/PickupForm.tsx",
+      "reason": "Already in correct location, keep as-is"
+    },
+    {
+      "source": "src/components/pickup/PickupList.tsx",
+      "destination": "src/components/pickup/PickupList.tsx",
+      "reason": "Already in correct location, keep as-is"
+    },
+    {
+      "source": "src/components/pickup/index.ts",
+      "destination": "src/components/pickup/index.ts",
+      "reason": "Already in correct location, keep as-is"
+    },
+    {
+      "source": "src/styles/index.css",
+      "destination": "src/styles/globals.css",
+      "reason": "Rename to globals.css per target structure"
+    },
+    {
+      "source": "src/utils/cn.ts",
+      "destination": "src/utils/helpers.ts",
+      "reason": "Merge with lib/utils.ts into helpers.ts"
+    },
+    {
+      "source": "src/lib/utils.ts",
+      "destination": "src/utils/helpers.ts",
+      "reason": "Merge with cn.ts into helpers.ts"
+    },
+    {
+      "source": "src/utils/constants.ts",
+      "destination": "src/constants/config.ts",
+      "reason": "Move to new constants folder"
+    },
+    {
+      "source": "src/config/database.ts",
+      "destination": "src/services/api.ts",
+      "reason": "Move to services as api service"
+    },
+    {
+      "source": "src/config/index.ts",
+      "destination": "src/constants/config.ts",
+      "reason": "Move to constants folder"
+    },
+    {
+      "source": "src/database/adapters/index.ts",
+      "destination": "src/services/api.ts",
+      "reason": "Merge into api service"
+    },
+    {
+      "source": "src/database/schemas/index.ts",
+      "destination": "src/types/api.ts",
+      "reason": "Move to types as API types"
+    },
+    {
+      "source": "src/repositories/CategoryRepository.ts",
+      "destination": "src/services/categoryService.ts",
+      "reason": "Convert repository to service"
+    },
+    {
+      "source": "src/repositories/CustomerRepository.ts",
+      "destination": "src/services/customerService.ts",
+      "reason": "Convert repository to service"
+    },
+    {
+      "source": "src/repositories/OrderRepository.ts",
+      "destination": "src/services/orderService.ts",
+      "reason": "Convert repository to service"
+    },
+    {
+      "source": "src/repositories/PickupScheduleRepository.ts",
+      "destination": "src/services/pickupService.ts",
+      "reason": "Convert repository to service"
+    },
+    {
+      "source": "src/repositories/ProductRepository.ts",
+      "destination": "src/services/productService.ts",
+      "reason": "Convert repository to service"
+    },
+    {
+      "source": "src/repositories/index.ts",
+      "destination": "src/services/index.ts",
+      "reason": "Service barrel export"
+    }
+  ],
+  "filesToCreate": [
+    {
+      "path": "src/services/api.ts",
+      "description": "Main API client with axios/fetch wrapper, interceptors, error handling"
+    },
+    {
+      "path": "src/services/authService.ts",
+      "description": "Authentication service (login, register, logout, token refresh)"
+    },
+    {
+      "path": "src/services/productService.ts",
+      "description": "Product CRUD operations, search, filtering"
+    },
+    {
+      "path": "src/services/orderService.ts",
+      "description": "Order management, status updates, history"
+    },
+    {
+      "path": "src/services/customerService.ts",
+      "description": "Customer management, profiles, addresses"
+    },
+    {
+      "path": "src/services/pickupService.ts",
+      "description": "Pickup schedule management, availability"
+    },
+    {
+      "path": "src/services/inventoryService.ts",
+      "description": "Inventory tracking, stock updates, alerts"
+    },
+    {
+      "path": "src/services/paymentService.ts",
+      "description": "Payment processing, transactions, refunds"
+    },
+    {
+      "path": "src/services/promotionService.ts",
+      "description": "Promotions, coupons, discounts management"
+    },
+    {
+      "path": "src/services/analyticsService.ts",
+      "description": "Analytics data fetching, reporting"
+    },
+    {
+      "path": "src/services/categoryService.ts",
+      "description": "Category CRUD operations (from repository)"
+    },
+    {
+      "path": "src/services/index.ts",
+      "description": "Services barrel export"
+    },
+    {
+      "path": "src/utils/formatters.ts",
+      "description": "Data formatting utilities (dates, numbers, strings)"
+    },
+    {
+      "path": "src/utils/validators.ts",
+      "description": "Validation utilities (email, phone, required, custom rules)"
+    },
+    {
+      "path": "src/utils/helpers.ts",
+      "description": "General helpers (cn, classnames, debounce, throttle, etc.) - merged from cn.ts and lib/utils.ts"
+    },
+    {
+      "path": "src/utils/dateUtils.ts",
+      "description": "Date manipulation utilities (format, parse, relative time, ranges)"
+    },
+    {
+      "path": "src/utils/currencyUtils.ts",
+      "description": "Currency formatting, conversion, calculations"
+    },
+    {
+      "path": "src/utils/constants.ts",
+      "description": "Application constants (moved from utils/constants.ts)"
+    },
+    {
+      "path": "src/styles/globals.css",
+      "description": "Global styles, CSS variables, reset (renamed from index.css)"
+    },
+    {
+      "path": "src/styles/components.css",
+      "description": "Component-specific styles"
+    },
+    {
+      "path": "src/styles/utilities.css",
+      "description": "Utility classes (spacing, typography, colors)"
+    },
+    {
+      "path": "src/styles/themes.css",
+      "description": "Theme definitions (light/dark mode variables)"
+    },
+    {
+      "path": "src/types/api.ts",
+      "description": "API response types, request/response interfaces"
+    },
+    {
+      "path": "src/types/forms.ts",
+      "description": "Form-related types (validation, field configs)"
+    },
+    {
+      "path": "src/types/index.ts",
+      "description": "Update existing - add new type exports"
+    },
+    {
+      "path": "src/data/seedData.ts",
+      "description": "Seed data for development/testing"
+    },
+    {
+      "path": "src/constants/routes.ts",
+      "description": "Route definitions, path constants"
+    },
+    {
+      "path": "src/constants/config.ts",
+      "description": "App configuration (API URLs, feature flags, pagination defaults)"
+    },
+    {
+      "path": "src/constants/enums.ts",
+      "description": "Application enums (order status, user roles, payment methods, etc.)"
+    },
+    {
+      "path": "src/constants/index.ts",
+      "description": "Constants barrel export"
+    },
+    {
+      "path": "src/components/admin/StatsCard.tsx",
+      "description": "Admin stats card component (renamed from common/StatCard.tsx)"
+    },
+    {
+      "path": "src/components/admin/DataTable.tsx",
+      "description": "Admin data table with sorting, filtering, pagination"
+    },
+    {
+      "path": "src/components/admin/FilterPanel.tsx",
+      "description": "Admin filter panel component"
+    },
+    {
+      "path": "src/components/admin/index.ts",
+      "description": "Admin components barrel export"
+    },
+    {
+      "path": "src/components/layout/Footer.tsx",
+      "description": "Footer layout component"
+    },
+    {
+      "path": "src/components/layout/Sidebar.tsx",
+      "description": "Sidebar navigation component"
+    },
+    {
+      "path": "src/components/layout/CustomerLayout.tsx",
+      "description": "Customer-specific layout wrapper"
+    },
+    {
+      "path": "src/components/layout/AdminLayout.tsx",
+      "description": "Admin-specific layout wrapper (extract from Header.tsx)"
+    },
+    {
+      "path": "src/components/layout/index.ts",
+      "description": "Update layout barrel export"
+    },
+    {
+      "path": "src/components/products/ProductGallery.tsx",
+      "description": "Product image gallery component"
+    },
+    {
+      "path": "src/components/products/ProductForm.tsx",
+      "description": "Product form component for admin"
+    },
+    {
+      "path": "src/components/products/index.ts",
+      "description": "Update products barrel export"
+    },
+    {
+      "path": "src/components/orders/OrderTable.tsx",
+      "description": "Order table component for listings"
+    },
+    {
+      "path": "src/components/orders/OrderCard.tsx",
+      "description": "Order card component for summaries"
+    },
+    {
+      "path": "src/components/orders/OrderTimeline.tsx",
+      "description": "Order status timeline component"
+    },
+    {
+      "path": "src/components/orders/index.ts",
+      "description": "Update orders barrel export"
+    },
+    {
+      "path": "src/components/common/LoadingSpinner.tsx",
+      "description": "Loading spinner component"
+    },
+    {
+      "path": "src/components/common/index.ts",
+      "description": "Update common barrel export"
+    },
+    {
+      "path": "src/components/charts/index.ts",
+      "description": "Update charts barrel export"
+    },
+    {
+      "path": "src/hooks/useAuth.ts",
+      "description": "Extract auth hook from AuthContext"
+    },
+    {
+      "path": "src/hooks/useCart.ts",
+      "description": "Extract cart hook from CartContext"
+    },
+    {
+      "path": "src/hooks/useNotifications.ts",
+      "description": "Extract notifications hook from NotificationContext"
+    },
+    {
+      "path": "src/hooks/useUI.ts",
+      "description": "Extract UI hook from UIContext"
+    },
+    {
+      "path": "src/hooks/useLocalStorage.ts",
+      "description": "LocalStorage persistence hook"
+    },
+    {
+      "path": "src/hooks/useCustomers.ts",
+      "description": "Customer data hook"
+    },
+    {
+      "path": "src/hooks/index.ts",
+      "description": "Update hooks barrel export"
+    },
+    {
+      "path": "src/context/FavoritesContext.tsx",
+      "description": "Favorites/wishlist context"
+    },
+    {
+      "path": "src/context/index.ts",
+      "description": "Update context barrel export"
+    },
+    {
+      "path": "src/pages/customer/CustomCake.tsx",
+      "description": "Custom cake builder page"
+    },
+    {
+      "path": "src/pages/customer/Favorites.tsx",
+      "description": "Favorites/wishlist page"
+    },
+    {
+      "path": "src/pages/auth/ForgotPassword.tsx",
+      "description": "Forgot password page"
+    },
+    {
+      "path": "src/pages/auth/ResetPassword.tsx",
+      "description": "Reset password page"
+    },
+    {
+      "path": "src/pages/admin/CustomRequests.tsx",
+      "description": "Custom cake requests management page"
+    },
+    {
+      "path": "src/pages/admin/Customers.tsx",
+      "description": "Customer management page"
+    },
+    {
+      "path": "src/pages/admin/Inventory.tsx",
+      "description": "Inventory management page"
+    },
+    {
+      "path": "src/pages/admin/Payments.tsx",
+      "description": "Payments/transactions page"
+    },
+    {
+      "path": "src/pages/admin/Promotions.tsx",
+      "description": "Promotions management page"
+    }
+  ],
+  "filesToUpdate": [
+    {
+      "path": "src/App.tsx",
+      "description": "Add new routes (CustomCake, Favorites, ForgotPassword, ResetPassword, CustomRequests, Customers, Inventory, Payments, Promotions), update imports for new components, add lazy loading for new pages"
+    },
+    {
+      "path": "src/main.tsx",
+      "description": "Update CSS import from index.css to globals.css"
+    },
+    {
+      "path": "src/components/ui/index.ts",
+      "description": "Verify all UI components exported correctly"
+    },
+    {
+      "path": "src/components/forms/index.ts",
+      "description": "Add FormInput, FormSelect, FormTextarea, FormCheckbox exports if created"
+    },
+    {
+      "path": "src/components/layout/Header.tsx",
+      "description": "Extract AdminLayout to separate file, remove Footer/Sidebar if defined here"
+    },
+    {
+      "path": "src/components/products/ProductCard.tsx",
+      "description": "Update imports if any moved components used"
+    },
+    {
+      "path": "src/components/products/ProductTable.tsx",
+      "description": "Update imports, consider using new DataTable"
+    },
+    {
+      "path": "src/components/orders/OrderDetailModal.tsx",
+      "description": "Update imports, consider using OrderTimeline"
+    },
+    {
+      "path": "src/components/orders/StatusUpdateModal.tsx",
+      "description": "Update imports"
+    },
+    {
+      "path": "src/components/common/EmptyState.tsx",
+      "description": "Verify no import changes needed"
+    },
+    {
+      "path": "src/components/charts/Charts.tsx",
+      "description": "Verify Recharts wrapper components"
+    },
+    {
+      "path": "src/hooks/useProducts.ts",
+      "description": "Update to use productService instead of direct API calls"
+    },
+    {
+      "path": "src/hooks/useOrders.ts",
+      "description": "Update to use orderService instead of direct API calls"
+    },
+    {
+      "path": "src/hooks/useCategories.ts",
+      "description": "Update to use categoryService instead of direct API calls"
+    },
+    {
+      "path": "src/hooks/usePickupSchedules.ts",
+      "description": "Update to use pickupService instead of direct API calls"
+    },
+    {
+      "path": "src/hooks/index.ts",
+      "description": "Add exports for useAuth, useCart, useNotifications, useUI, useLocalStorage, useCustomers"
+    },
+    {
+      "path": "src/context/AuthContext.tsx",
+      "description": "Extract useAuth hook to separate file, keep provider"
+    },
+    {
+      "path": "src/context/CartContext.tsx",
+      "description": "Extract useCart hook to separate file, keep provider"
+    },
+    {
+      "path": "src/context/NotificationContext.tsx",
+      "description": "Extract useNotifications hook to separate file, keep provider"
+    },
+    {
+      "path": "src/context/UIContext.tsx",
+      "description": "Extract useUI hook to separate file, keep provider"
+    },
+    {
+      "path": "src/context/index.ts",
+      "description": "Add FavoritesContext export, update AppProviders if needed"
+    },
+    {
+      "path": "src/pages/customer/Home.tsx",
+      "description": "Update imports for any moved components"
+    },
+    {
+      "path": "src/pages/customer/Catalog.tsx",
+      "description": "Update imports, use ProductCard from components/products"
+    },
+    {
+      "path": "src/pages/customer/ProductDetail.tsx",
+      "description": "Update imports, use ProductGallery if created"
+    },
+    {
+      "path": "src/pages/customer/Cart.tsx",
+      "description": "Update imports"
+    },
+    {
+      "path": "src/pages/customer/Checkout.tsx",
+      "description": "Update imports, use PickupCalendar from components/pickup"
+    },
+    {
+      "path": "src/pages/customer/Orders.tsx",
+      "description": "Update imports, use OrderCard/OrderTable from components/orders"
+    },
+    {
+      "path": "src/pages/customer/OrderDetail.tsx",
+      "description": "Update imports, use OrderTimeline from components/orders"
+    },
+    {
+      "path": "src/pages/customer/Profile.tsx",
+      "description": "Update imports"
+    },
+    {
+      "path": "src/pages/admin/Dashboard.tsx",
+      "description": "Update imports, use StatsCard from components/admin"
+    },
+    {
+      "path": "src/pages/admin/Products.tsx",
+      "description": "Update imports, use DataTable/FilterPanel from components/admin"
+    },
+    {
+      "path": "src/pages/admin/Orders.tsx",
+      "description": "Update imports, use OrderTable from components/orders"
+    },
+    {
+      "path": "src/pages/admin/Categories.tsx",
+      "description": "Update imports, use CategoryTable/CategoryForm from components/admin"
+    },
+    {
+      "path": "src/pages/admin/PickupSchedule.tsx",
+      "description": "Update imports, use PickupCalendar/PickupForm from components/pickup"
+    },
+    {
+      "path": "src/pages/admin/Analytics.tsx",
+      "description": "Update imports, use Charts from components/charts"
+    },
+    {
+      "path": "src/pages/auth/Login.tsx",
+      "description": "Update imports, use authService"
+    },
+    {
+      "path": "src/pages/auth/Register.tsx",
+      "description": "Update imports, use authService"
+    },
+    {
+      "path": "src/types/index.ts",
+      "description": "Add exports for api.ts, forms.ts types"
+    },
+    {
+      "path": "src/data/index.ts",
+      "description": "Add seedData export"
+    },
+    {
+      "path": "src/utils/orderStore.ts",
+      "description": "Consider moving to services or updating imports"
+    }
+  ],
+  "dependencies": [
+    {
+      "task": "Create new folder structure",
+      "dependsOn": [],
+      "description": "Create src/services, src/constants, src/components/admin, src/components/layout/Footer.tsx, src/components/layout/Sidebar.tsx, src/components/layout/CustomerLayout.tsx, src/components/layout/AdminLayout.tsx"
+    },
+    {
+      "task": "Move and rename files",
+      "dependsOn": ["Create new folder structure"],
+      "description": "Move categories to admin, rename StatCard to StatsCard, rename index.css to globals.css, merge cn.ts and lib/utils.ts to helpers.ts, move constants to constants folder, move repositories to services"
+    },
+    {
+      "task": "Create service layer",
+      "dependsOn": ["Move and rename files"],
+      "description": "Create api.ts, authService.ts, productService.ts, orderService.ts, customerService.ts, pickupService.ts, inventoryService.ts, paymentService.ts, promotionService.ts, analyticsService.ts, categoryService.ts, services/index.ts"
+    },
+    {
+      "task": "Create utility files",
+      "dependsOn": ["Move and rename files"],
+      "description": "Create formatters.ts, validators.ts, helpers.ts (merged), dateUtils.ts, currencyUtils.ts, utils/constants.ts"
+    },
+    {
+      "task": "Create style files",
+      "dependsOn": ["Move and rename files"],
+      "description": "Create components.css, utilities.css, themes.css (globals.css from rename)"
+    },
+    {
+      "task": "Create type files",
+      "dependsOn": ["Create service layer"],
+      "description": "Create api.ts, forms.ts types, update types/index.ts"
+    },
+    {
+      "task": "Create constant files",
+      "dependsOn": ["Move and rename files"],
+      "description": "Create routes.ts, config.ts, enums.ts, constants/index.ts"
+    },
+    {
+      "task": "Create new components",
+      "dependsOn": ["Create new folder structure"],
+      "description": "Create StatsCard, DataTable, FilterPanel, Footer, Sidebar, CustomerLayout, AdminLayout, ProductGallery, ProductForm, OrderTable, OrderCard, OrderTimeline, LoadingSpinner"
+    },
+    {
+      "task": "Create new hooks",
+      "dependsOn": ["Create service layer", "Create new components"],
+      "description": "Create useAuth, useCart, useNotifications, useUI, useLocalStorage, useCustomers hooks, update hooks/index.ts"
+    },
+    {
+      "task": "Create new context",
+      "dependsOn": ["Create new hooks"],
+      "description": "Create FavoritesContext, update context/index.ts"
+    },
+    {
+      "task": "Create new pages",
+      "dependsOn": ["Create new components", "Create new hooks", "Create new context", "Create service layer"],
+      "description": "Create CustomCake, Favorites, ForgotPassword, ResetPassword, CustomRequests, Customers, Inventory, Payments, Promotions pages"
+    },
+    {
+      "task": "Update existing files",
+      "dependsOn": ["Create new pages", "Create service layer", "Create new hooks", "Create new components"],
+      "description": "Update App.tsx, main.tsx, all pages, all components, all hooks, all contexts, types, data, utils imports and exports"
+    },
+    {
+      "task": "Verify and test",
+      "dependsOn": ["Update existing files"],
+      "description": "Run build, check for import errors, verify all routes work, test lazy loading"
+    }
+  ],
+  "priorityOrder": [
+    "Create new folder structure",
+    "Move and rename files",
+    "Create service layer",
+    "Create utility files",
+    "Create style files",
+    "Create type files",
+    "Create constant files",
+    "Create new components",
+    "Create new hooks",
+    "Create new context",
+    "Create new pages",
+    "Update existing files",
+    "Verify and test"
+  ]
+}

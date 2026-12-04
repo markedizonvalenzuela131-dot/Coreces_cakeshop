@@ -10,7 +10,7 @@ import { FormField, FormSwitch, FormFileInput, FormActions, FormSection, FormLay
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useCategories } from '@/hooks';
+import { useCategories, useAdminProducts } from '@/hooks';
 import { formatCurrency, cn } from '@/lib/utils';
 import { clsx } from 'clsx';
 
@@ -22,9 +22,12 @@ const productSchema = z.object({
   categoryId: z.string().min(1, 'Category is required'),
   productName: z.string().min(1, 'Product name is required').max(100, 'Name too long'),
   description: z.string().min(10, 'Description must be at least 10 characters').max(1000, 'Description too long'),
-  price: z.number().min(1, 'Price must be greater than 0'),
-  availabilityStatus: z.enum(['Available', 'Limited', 'Out of Stock']),
-  imageReference: z.string().url('Must be a valid URL').optional().or(z.literal('')),
+  price: z.number().min(1000, 'Price must be at least ₱1,000').max(5000, 'Price cannot exceed ₱5,000'),
+  availabilityStatus: z.enum(['Available', 'Limited', 'Out of Stock', 'Discontinued']),
+  imageReference: z.string().refine(
+    value => !value || value.startsWith('/') || value.startsWith('data:image/') || /^https?:\/\//i.test(value),
+    'Enter an http(s) URL, a local image path, or upload an image'
+  ).optional().or(z.literal('')),
   featured: z.boolean().optional(),
   images: z.array(z.string()).optional(),
   slug: z.string().max(120, 'Slug too long').optional().or(z.literal('')),
@@ -33,6 +36,35 @@ const productSchema = z.object({
 });
 
 type ProductFormData = z.infer<typeof productSchema>;
+
+function compressImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
+    reader.onload = () => {
+      const image = new window.Image();
+      image.onerror = () => reject(new Error(`Could not process ${file.name}`));
+      image.onload = () => {
+        const maxDimension = 1200;
+        const scale = Math.min(1, maxDimension / Math.max(image.width, image.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const context = canvas.getContext('2d');
+        if (!context) {
+          reject(new Error('Image processing is not available in this browser'));
+          return;
+        }
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      image.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 // -----------------------------------------------------------------------------
 // Product Form Page
@@ -44,10 +76,12 @@ export function ProductForm() {
   const isEditing = !!id;
 
   const { categories } = useCategories();
+  const { createProduct, updateProduct, getProductByIdAsync } = useAdminProducts();
 
   const [submitting, setSubmitting] = useState(false);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [isLoadingProduct, setIsLoadingProduct] = useState(isEditing);
 
   const form = useForm<ProductFormData>({
     resolver: zodResolver(productSchema),
@@ -68,32 +102,65 @@ export function ProductForm() {
 
   useEffect(() => {
     if (!isEditing) return;
+    if (!id) return;
+    let active = true;
+    setIsLoadingProduct(true);
+    setError(null);
+    getProductByIdAsync(id).then((product) => {
+      if (!active) return;
+      if (!product) {
+        setError('Product not found. It may have been deleted.');
+        return;
+      }
+      const images = product.images?.length ? product.images : [product.imageReference].filter(Boolean);
+      form.reset({
+        categoryId: product.categoryId,
+        productName: product.productName,
+        description: product.description,
+        price: product.price,
+        availabilityStatus: product.availabilityStatus,
+        imageReference: product.imageReference,
+        featured: product.featured,
+        images,
+        slug: product.slug,
+        metaTitle: product.metaTitle,
+        metaDescription: product.metaDescription,
+      });
+      setImagePreviews(images);
+    }).catch((loadError: unknown) => {
+      if (active) {
+        setError(loadError instanceof Error ? loadError.message : 'Failed to load product');
+      }
+    }).finally(() => {
+      if (active) setIsLoadingProduct(false);
+    });
+    return () => { active = false; };
+  }, [form, getProductByIdAsync, id, isEditing]);
 
-    // Mock product data - in real app, fetch from API
-    const mockProduct: Partial<ProductFormData> = {
-      categoryId: '1',
-      productName: 'Classic Chocolate Fudge',
-      description: 'Rich dark chocolate cake with velvety fudge frosting',
-      price: 45000,
-      availabilityStatus: 'Available',
-      imageReference: '/cakes/chocolate-fudge.jpg',
-      featured: true,
-      images: ['/cakes/chocolate-fudge.jpg'],
-      slug: 'classic-chocolate-fudge',
-      metaTitle: 'Classic Chocolate Fudge',
-      metaDescription: 'Rich dark chocolate cake with velvety fudge frosting.',
-    };
-
-    form.reset(mockProduct);
-    setImagePreviews(mockProduct.images || []);
-  }, [form, isEditing]);
-
-  const onSubmit = async (_data: ProductFormData) => {
+  const onSubmit = async (data: ProductFormData) => {
     setSubmitting(true);
     setError(null);
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      const categoryName = categories.find(category => category.categoryId === data.categoryId)?.categoryName || '';
+      const productData = {
+        categoryId: data.categoryId,
+        categoryName,
+        productName: data.productName,
+        description: data.description,
+        price: data.price,
+        availabilityStatus: data.availabilityStatus,
+        imageReference: data.images?.[0] || data.imageReference || '/placeholder-cake.svg',
+        images: data.images || [],
+        featured: data.featured || false,
+        slug: data.slug || data.productName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+        metaTitle: data.metaTitle || data.productName,
+        metaDescription: data.metaDescription || data.description,
+      };
+      if (isEditing && id) {
+        await updateProduct(id, productData);
+      } else {
+        await createProduct(productData);
+      }
       navigate('/admin/products');
     } catch (err) {
       setError('Failed to save product. Please try again.');
@@ -102,24 +169,36 @@ export function ProductForm() {
     }
   };
 
-  const handleImageChange = (files: FileList | null) => {
-    if (files) {
-      const urls = Array.from(files).map(file => URL.createObjectURL(file));
-      setImagePreviews(prev => [...prev, ...urls]);
-      // Set first image as main image reference
-      if (urls.length > 0) {
-        form.setValue('imageReference', urls[0], { shouldValidate: true });
-      }
+  const handleImageChange = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const selectedFiles = Array.from(files);
+    if (imagePreviews.length + selectedFiles.length > 5) {
+      setError('You can upload up to 5 product images.');
+      return;
+    }
+    const invalidFile = selectedFiles.find(file => !file.type.startsWith('image/') || file.size > 5 * 1024 * 1024);
+    if (invalidFile) {
+      setError(`${invalidFile.name} must be an image no larger than 5 MB.`);
+      return;
+    }
+
+    setError(null);
+    try {
+      const uploadedImages = await Promise.all(selectedFiles.map(compressImage));
+      const nextImages = [...imagePreviews, ...uploadedImages];
+      setImagePreviews(nextImages);
+      form.setValue('images', nextImages, { shouldDirty: true, shouldValidate: true });
+      form.setValue('imageReference', nextImages[0] || '', { shouldDirty: true, shouldValidate: true });
+    } catch (imageError) {
+      setError(imageError instanceof Error ? imageError.message : 'Failed to process the selected images.');
     }
   };
 
   const removeImage = (index: number) => {
-    setImagePreviews(prev => {
-      const newPreviews = [...prev];
-      URL.revokeObjectURL(newPreviews[index]);
-      newPreviews.splice(index, 1);
-      return newPreviews;
-    });
+    const nextImages = imagePreviews.filter((_, imageIndex) => imageIndex !== index);
+    setImagePreviews(nextImages);
+    form.setValue('images', nextImages, { shouldDirty: true, shouldValidate: true });
+    form.setValue('imageReference', nextImages[0] || '', { shouldDirty: true, shouldValidate: true });
   };
 
   return (
@@ -145,7 +224,7 @@ export function ProductForm() {
               <Link to="/admin/products">
                 <Button variant="outline">Cancel</Button>
               </Link>
-              <Button type="submit" form="product-form" loading={submitting} disabled={submitting}>
+              <Button type="submit" form="product-form" loading={submitting} disabled={submitting || isLoadingProduct || Boolean(error)}>
                 <Save className="w-5 h-5 mr-2" />
                 {isEditing ? 'Save Changes' : 'Create Product'}
               </Button>
@@ -215,8 +294,9 @@ export function ProductForm() {
                         {...field}
                         type="number"
                         step="1"
-                        min="1"
-                        placeholder="45000"
+                        min="1000"
+                        max="5000"
+                        placeholder="3500"
                         error={fieldState.error?.message}
                         value={field.value || ''}
                         onChange={e => field.onChange(e.target.value ? parseInt(e.target.value) : '')}
@@ -292,7 +372,10 @@ export function ProductForm() {
                           type="file"
                           accept="image/*"
                           multiple
-                          onChange={e => handleImageChange(e.target.files)}
+                          onChange={e => {
+                            void handleImageChange(e.target.files);
+                            e.target.value = '';
+                          }}
                           className="sr-only"
                         />
                         <div className="text-center">
@@ -313,10 +396,18 @@ export function ProductForm() {
                   {({ field, fieldState }) => (
                     <Input
                       {...field}
-                      type="url"
+                      type="text"
                       placeholder="https://example.com/cake-image.jpg"
                       error={fieldState.error?.message}
                       leftIcon={<Camera className="w-5 h-5" />}
+                      onChange={event => {
+                        field.onChange(event);
+                        const nextImages = event.target.value
+                          ? [event.target.value, ...imagePreviews.slice(1)]
+                          : imagePreviews.slice(1);
+                        setImagePreviews(nextImages);
+                        form.setValue('images', nextImages, { shouldDirty: true });
+                      }}
                     />
                   )}
                 </FormField>
@@ -366,7 +457,7 @@ export function ProductForm() {
           <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-border p-4 lg:static lg:border-0 lg:p-0 mt-8">
             <FormActions
               submitText={isEditing ? 'Save Changes' : 'Create Product'}
-              submitting={submitting}
+              submitting={submitting || isLoadingProduct}
               cancelText="Cancel"
               cancelHref="/admin/products"
             />
@@ -439,8 +530,8 @@ function ProductPreviewCard({ form, imagePreviews }: { form: any; imagePreviews:
 
           {/* Action buttons preview */}
           <div className="flex gap-2 pt-2">
-            <Button className="flex-1" size="sm" disabled>Add to Cart</Button>
-            <Button variant="outline" size="sm" disabled>Quick View</Button>
+            <Button className="flex-1" size="sm" disabled aria-label="Preview only">Add to Cart</Button>
+            <Button variant="outline" size="sm" disabled aria-label="Preview only">Quick View</Button>
           </div>
         </div>
       </div>

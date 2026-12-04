@@ -1,5 +1,7 @@
 // ============================================================================
 // SweetCrumb Bakery - Database Schemas
+// Legacy frontend schema templates; the active MySQL schema and migrations
+// are maintained by the Node API under server/.
 // These schemas define the structure for database integration
 // Supports: PostgreSQL, MySQL, SQLite, Supabase, Firebase, etc.
 // ============================================================================

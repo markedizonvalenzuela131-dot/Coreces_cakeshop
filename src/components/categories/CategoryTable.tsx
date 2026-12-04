@@ -84,7 +84,6 @@ export function createCategoryColumns(actions: CategoryTableActions, reorderMode
               <MoreHorizontal className="w-5 h-5" />
             </button>
           }
-          onSelect={() => {}}
           items={[
             {
               label: 'View',

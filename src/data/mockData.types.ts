@@ -31,6 +31,11 @@ export interface OrderRecord {
   itemCount: number;
   remarks: string;
   items: OrderItem[];
+  discountAmount?: number;
+  promoCode?: string;
+  paymentMethod?: 'Cash on Pickup' | 'GCash' | 'Bank Transfer';
+  paymentStatus?: 'Pending' | 'Paid' | 'Failed' | 'Refunded';
+  statusHistory?: Array<{ status: OrderStatusName; date: string; note: string }>;
 }
 
 // -----------------------------------------------------------------------------
@@ -47,6 +52,7 @@ export interface ProductRecord {
   availabilityStatus: AvailabilityStatus;
   imageReference: string;
   featured: boolean;
+  images?: string[];
   slug: string;
   metaTitle: string;
   metaDescription: string;
@@ -62,6 +68,8 @@ export interface CategoryRecord {
   categoryId: string;
   categoryName: string;
   description: string;
+  imageUrl?: string;
+  isActive?: boolean;
   sortOrder: number;
   createdAt: string;
   updatedAt: string;

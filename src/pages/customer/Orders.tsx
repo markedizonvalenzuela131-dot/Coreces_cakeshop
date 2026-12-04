@@ -2,20 +2,14 @@
 // SweetCrumb Bakery - My Orders Page (Refactored)
 // ============================================================================
 
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ChevronDown, Filter, X, Calendar, Search, Loader2, Package, Truck, CheckCircle, Clock, XCircle, AlertCircle } from 'lucide-react';
-import { Button, Badge, Input, Select, DropdownMenu, type DropdownItem, Alert } from '@/components/ui';
-import { Card, Table, createOrderColumns } from '@/components/ui';
-import { Breadcrumb } from '@/components/ui';
-import { Modal } from '@/components/ui';
-import { formatCurrency, formatDate, cn, getOrderStatusColor } from '@/lib/utils';
+import React from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { X, Calendar, Search } from 'lucide-react';
+import { Button, Input, Select, Card, Table, createOrderColumns, Breadcrumb } from '@/components/ui';
 import type { OrderFilters } from '@/hooks/useOrders';
-import { containerPage } from '@/styles';
 import { useAuth } from '@/context';
 import type { OrderStatusName } from '@/types';
 import { useOrders } from '@/hooks';
-import { OrderDetailModal } from '@/components/orders';
 import { EmptyState } from '@/components/common';
 
 const statusOptions = [
@@ -36,9 +30,8 @@ const sortOptions = [
 ];
 
 export function Orders() {
+  const navigate = useNavigate();
   const { user } = useAuth();
-  const [selectedOrder, setSelectedOrder] = useState<any>(null);
-  const [showModal, setShowModal] = useState(false);
 
   const {
     paginatedOrders,
@@ -52,18 +45,9 @@ export function Orders() {
     setPageSize,
     clearFilters,
     hasActiveFilters,
-  } = useOrders(user?.id);
+  } = useOrders(user?.id || '');
 
-  const columns = createOrderColumns(
-    (order) => {
-      setSelectedOrder(order);
-      setShowModal(true);
-    },
-    (order) => {
-      setSelectedOrder(order);
-      setShowModal(true);
-    }
-  );
+  const columns = createOrderColumns(order => navigate(`/orders/${order.orderId}`));
 
   const handleSortChange = (key: string, direction: 'asc' | 'desc') => {
     const sortMap: Record<string, string> = {
@@ -103,59 +87,62 @@ export function Orders() {
           </Link>
         </div>
 
-        {/* Filters */}
-        <Card className="mb-6 p-4 sm:p-6">
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="flex-1 min-w-[200px]">
-              <label className="label">Search Orders</label>
+        {/* Inline Filters Toolbar */}
+        <Card className="mb-6 p-4 sm:p-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1fr)_minmax(140px,165px)_minmax(130px,150px)_minmax(130px,150px)_minmax(145px,165px)_auto] lg:items-center lg:gap-2 xl:gap-3">
+            <div className="sm:col-span-2 lg:col-span-1">
               <Input
                 type="search"
-                placeholder="Search by order ID, cake name..."
+                placeholder="Search order ID or cake..."
                 value={filters.search}
                 onChange={e => setFilters({ search: e.target.value })}
-                leftIcon={<Search className="w-4 h-4" />}
+                leftIcon={<Search className="h-4 w-4" aria-hidden="true" />}
+                aria-label="Search orders"
               />
             </div>
 
-            <div className="flex flex-wrap gap-3 items-end">
-              <Select
-                value={filters.status}
-                onValueChange={(value) => setFilters({ status: value as OrderStatusName | '' })}
-                options={statusOptions}
-                className="w-full sm:w-48"
-              />
+            <Select
+              value={filters.status}
+              onValueChange={(value) => setFilters({ status: value as OrderStatusName | '' })}
+              options={statusOptions}
+              aria-label="Filter orders by status"
+            />
 
-              <Input
-                type="date"
-                value={filters.dateFrom}
-                onChange={e => setFilters({ dateFrom: e.target.value })}
-                placeholder="From"
-                className="w-full sm:w-40"
-                leftIcon={<Calendar className="w-4 h-4" />}
-              />
+            <Input
+              type="date"
+              value={filters.dateFrom}
+              onChange={e => setFilters({ dateFrom: e.target.value })}
+              className="w-full"
+              leftIcon={<Calendar className="h-4 w-4" aria-hidden="true" />}
+              aria-label="Orders from date"
+            />
 
-              <Input
-                type="date"
-                value={filters.dateTo}
-                onChange={e => setFilters({ dateTo: e.target.value })}
-                placeholder="To"
-                className="w-full sm:w-40"
-                leftIcon={<Calendar className="w-4 h-4" />}
-              />
+            <Input
+              type="date"
+              value={filters.dateTo}
+              onChange={e => setFilters({ dateTo: e.target.value })}
+              className="w-full"
+              leftIcon={<Calendar className="h-4 w-4" aria-hidden="true" />}
+              aria-label="Orders through date"
+            />
 
-              <Select
-                value={filters.sortBy}
-                onValueChange={(value) => setFilters({ sortBy: value as OrderFilters['sortBy'] })}
-                options={sortOptions}
-                className="w-full sm:w-48"
-              />
+            <Select
+              value={filters.sortBy}
+              onValueChange={(value) => setFilters({ sortBy: value as OrderFilters['sortBy'] })}
+              options={sortOptions}
+              aria-label="Sort orders"
+            />
 
-              {hasActiveFilters && (
-                <Button variant="ghost" size="sm" onClick={clearFilters}>
-                  <X className="w-4 h-4 mr-1" /> Clear
-                </Button>
-              )}
-            </div>
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearFilters}
+                className="sm:col-span-2 sm:justify-self-end lg:col-span-1"
+              >
+                <X className="mr-1 h-4 w-4" /> Clear filters
+              </Button>
+            )}
           </div>
         </Card>
 
@@ -174,7 +161,7 @@ export function Orders() {
                 variant: 'outline',
               } : {
                 label: 'Browse Cakes',
-                onClick: () => window.location.href = '/catalog',
+                onClick: () => navigate('/catalog'),
                 variant: 'primary',
                 icon: <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>,
               }}
@@ -185,8 +172,6 @@ export function Orders() {
                 columns={columns}
                 data={paginatedOrders}
                 keyExtractor={order => order.orderId}
-                striped
-                hoverable
                 sortable
                 onSort={handleSortChange}
                 defaultSortKey="orderDate"
@@ -205,15 +190,6 @@ export function Orders() {
           )}
         </Card>
 
-        {/* Order Detail Modal */}
-        <Modal
-          isOpen={showModal}
-          onClose={() => { setShowModal(false); setSelectedOrder(null); }}
-          title="Order Details"
-          size="lg"
-        >
-          {selectedOrder && <OrderDetailModal order={selectedOrder} isOpen={showModal} onClose={() => { setShowModal(false); setSelectedOrder(null); }} />}
-        </Modal>
       </div>
     </div>
   );

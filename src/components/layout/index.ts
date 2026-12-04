@@ -1,5 +1,9 @@
 // ============================================================================
-// SweetCrumb Bakery - Layout Components Exports
+// CorecesCake - Layout Components Exports
 // ============================================================================
 
-export { Header, Footer, Layout, AdminLayout } from './Header';
+export { Header } from './Header';
+export { Footer } from './Footer';
+export { Sidebar, SidebarTrigger } from './Sidebar';
+export { CustomerLayout, CustomerPageLayout, AuthLayout, CheckoutLayout } from './CustomerLayout';
+export { AdminLayout, AdminAuthLayout, AdminSettingsLayout } from './AdminLayout';
