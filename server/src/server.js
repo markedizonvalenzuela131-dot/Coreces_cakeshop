@@ -5,6 +5,8 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { pool, checkPoolHealth, closePool } from './db.js';
+import { toSqlDateTime } from './dateTime.js';
+import { getAllowedClientOrigins, isAllowedClientOrigin } from './corsPolicy.js';
 import {
   findCategoryById,
   findProductById,
@@ -60,8 +62,13 @@ const orderTransitions = {
   Cancelled: [],
 };
 
+const allowedClientOrigins = getAllowedClientOrigins({
+  clientOrigin: process.env.CLIENT_ORIGIN,
+  nodeEnv: process.env.NODE_ENV,
+});
+
 app.use(cors({
-  origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  origin: (origin, callback) => callback(null, isAllowedClientOrigin(origin, allowedClientOrigins)),
   credentials: true,
 }));
 app.use(express.json({ limit: '10mb' }));
@@ -1560,7 +1567,9 @@ app.post('/api/orders/:id/cancel', authRequired, asyncRoute(async (req, res) => 
     }
     const order = await getRelationalOrder(connection, req.params.id);
     const pickupScheduleId = order.pickupScheduleId;
-    const now = new Date().toISOString();
+    const timestamp = new Date();
+    const now = timestamp.toISOString();
+    const databaseNow = toSqlDateTime(timestamp);
     const reason = typeof req.body?.reason === 'string' ? req.body.reason.slice(0, 500) : '';
     const updated = {
       ...order,
@@ -1575,7 +1584,7 @@ app.post('/api/orders/:id/cancel', authRequired, asyncRoute(async (req, res) => 
     await connection.execute(
       `INSERT INTO order_status_history (history_id, order_id, status_name, changed_at, note)
        VALUES (?, ?, ?, ?, ?)`,
-      [`${req.params.id}:${crypto.randomUUID()}`, req.params.id, 'Cancelled', now, reason || 'Order cancelled']
+      [`${req.params.id}:${crypto.randomUUID()}`, req.params.id, 'Cancelled', databaseNow, reason || 'Order cancelled']
     );
 
     if (pickupScheduleId) {
@@ -1622,7 +1631,9 @@ app.patch('/api/orders/:id/status', authRequired, requireRole('admin'), asyncRou
     }
     const isCancellation = status === 'Cancelled' && lockedRows[0].status_name !== 'Cancelled';
     const pickupScheduleId = lockedRows[0].pickup_schedule_id;
-    const now = new Date().toISOString();
+    const timestamp = new Date();
+    const now = timestamp.toISOString();
+    const databaseNow = toSqlDateTime(timestamp);
     const note = typeof req.body?.reason === 'string' && req.body.reason.trim()
       ? req.body.reason.slice(0, 500)
       : `Status updated to ${status}`;
@@ -1639,7 +1650,7 @@ app.patch('/api/orders/:id/status', authRequired, requireRole('admin'), asyncRou
     await connection.execute(
       `INSERT INTO order_status_history (history_id, order_id, status_name, changed_at, note)
        VALUES (?, ?, ?, ?, ?)`,
-      [`${req.params.id}:${crypto.randomUUID()}`, req.params.id, status, now, note]
+      [`${req.params.id}:${crypto.randomUUID()}`, req.params.id, status, databaseNow, note]
     );
 
     // Sync payment status when order is marked as Completed
@@ -1647,7 +1658,7 @@ app.patch('/api/orders/:id/status', authRequired, requireRole('admin'), asyncRou
       await connection.execute(
         `UPDATE payments SET status = 'Paid', paid_at = ?, updated_at = ?
          WHERE order_id = ?`,
-        [now, now, req.params.id]
+        [databaseNow, databaseNow, req.params.id]
       );
     }
 

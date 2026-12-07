@@ -60,9 +60,16 @@ export const useAuthStore = create<AuthState>()(
           const result = requireAuthResult(response.data);
           setAuthToken(result.tokens.accessToken);
           setRefreshToken(result.tokens.refreshToken);
-          if (role === 'admin') await hydrateAdminData();
-          else await hydrateCustomerData();
           set({ user: result.user, role: result.user.role, isAuthenticated: true, isLoading: false });
+
+          // Authentication must not fail because optional dashboard data could not load.
+          try {
+            if (role === 'admin') await hydrateAdminData();
+            else await hydrateCustomerData();
+          } catch (hydrationError) {
+            console.error('Signed in, but could not hydrate account data:', hydrationError);
+          }
+
           window.dispatchEvent(new Event('corecescake:auth-updated'));
         } catch (error) {
           set({ error: error instanceof Error ? error.message : 'Sign in failed.', isLoading: false });
@@ -140,24 +147,34 @@ export const useAuthStore = create<AuthState>()(
           return;
         }
         set({ isLoading: true });
+        let currentUser: AuthUser;
         try {
           const response = await api.get<AuthUser>(API_ENDPOINTS.AUTH.ME);
           if (!response.data) throw new Error('The server returned no current-user profile.');
-          set({
-            user: response.data,
-            role: response.data.role,
-            isAuthenticated: true,
-            isLoading: false,
-          });
-          if (response.data.role === 'admin') await hydrateAdminData();
-          else await hydrateCustomerData();
-          // Do NOT dispatch auth-updated here - it would create an infinite loop
-          // The event is dispatched by login/register/logout actions
+          currentUser = response.data;
         } catch (error) {
           clearTokens();
           set({ user: null, role: null, isAuthenticated: false, isLoading: false });
           console.error('Could not restore the signed-in user:', error);
+          return;
         }
+
+        set({
+          user: currentUser,
+          role: currentUser.role,
+          isAuthenticated: true,
+          isLoading: false,
+        });
+
+        // A dashboard-data failure must not invalidate a valid authentication token.
+        try {
+          if (currentUser.role === 'admin') await hydrateAdminData();
+          else await hydrateCustomerData();
+        } catch (hydrationError) {
+          console.error('Signed in, but could not hydrate account data:', hydrationError);
+        }
+        // Do NOT dispatch auth-updated here - it would create an infinite loop
+        // The event is dispatched by login/register/logout actions
       },
     }),
     {

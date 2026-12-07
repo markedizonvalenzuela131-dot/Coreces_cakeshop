@@ -113,7 +113,7 @@ export const ENV = {
   ENABLE_ANALYTICS: env.VITE_ENABLE_ANALYTICS === 'true',
   ENABLE_PWA: env.VITE_ENABLE_PWA === 'true',
   ENABLE_DARK_MODE: env.VITE_ENABLE_DARK_MODE !== 'false',
-  ENABLE_MOCK_DATA: env.VITE_ENABLE_MOCK_DATA !== 'false',
+  ENABLE_MOCK_DATA: env.VITE_ENABLE_MOCK_DATA === 'true',
 
   // Pagination Defaults
   DEFAULT_PAGE: 1,

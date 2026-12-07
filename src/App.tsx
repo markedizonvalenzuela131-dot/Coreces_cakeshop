@@ -3,8 +3,9 @@
 // ============================================================================
 
 import React, { Suspense, lazy } from 'react';
-import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
-import { AppProviders, useAuth } from '@/context';
+import { Routes, Route, Navigate, Outlet, Link, useLocation } from 'react-router-dom';
+import { Toaster } from 'sonner';
+import { AppProviders, useAuth, useUIStore } from '@/context';
 import { CustomerLayout, AdminLayout } from '@/components/layout';
 
 // -----------------------------------------------------------------------------
@@ -22,6 +23,7 @@ const Orders = lazy(() => import('@/pages/customer/Orders').then(m => ({ default
 const OrderDetail = lazy(() => import('@/pages/customer/OrderDetail').then(m => ({ default: m.OrderDetail })));
 const Profile = lazy(() => import('@/pages/customer/Profile').then(m => ({ default: m.Profile })));
 const CustomCake = lazy(() => import('@/pages/customer/CustomCake').then(m => ({ default: m.CustomCake })));
+const CustomCakeRequests = lazy(() => import('@/pages/customer/CustomCakeRequests').then(m => ({ default: m.CustomCakeRequests })));
 const Favorites = lazy(() => import('@/pages/customer/Favorites').then(m => ({ default: m.Favorites })));
 
 // Auth Pages
@@ -65,6 +67,22 @@ function SuspenseWrapper({ children }: { children: React.ReactNode }) {
     <Suspense fallback={<PageLoading />}>
       {children}
     </Suspense>
+  );
+}
+
+function NotFoundPage() {
+  return (
+    <section className="container-page py-20 text-center" aria-labelledby="not-found-title">
+      <p className="text-sm font-semibold uppercase tracking-widest text-primary">404</p>
+      <h1 id="not-found-title" className="mt-3 text-4xl font-display font-semibold text-charcoal-900">Page not found</h1>
+      <p className="mt-4 text-text-muted">The page you are looking for does not exist.</p>
+      <Link
+        to="/"
+        className="mt-8 inline-flex rounded-lg bg-primary px-5 py-3 font-medium text-white transition-colors hover:bg-primary/90"
+      >
+        Return to home
+      </Link>
+    </section>
   );
 }
 
@@ -126,11 +144,13 @@ function AppRoutes() {
           <Route path="checkout" element={<SuspenseWrapper><Checkout /></SuspenseWrapper>} />
           <Route path="order-success/:orderId" element={<SuspenseWrapper><OrderSuccess /></SuspenseWrapper>} />
           <Route path="custom-cake" element={<SuspenseWrapper><CustomCake /></SuspenseWrapper>} />
+          <Route path="custom-cake/requests" element={<SuspenseWrapper><CustomCakeRequests /></SuspenseWrapper>} />
           <Route path="orders" element={<SuspenseWrapper><Orders /></SuspenseWrapper>} />
           <Route path="orders/:id" element={<SuspenseWrapper><OrderDetail /></SuspenseWrapper>} />
           <Route path="profile" element={<SuspenseWrapper><Profile /></SuspenseWrapper>} />
           <Route path="favorites" element={<SuspenseWrapper><Favorites /></SuspenseWrapper>} />
         </Route>
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
 
       {/* Dedicated admin login route, outside the protected admin layout */}
@@ -138,7 +158,7 @@ function AppRoutes() {
 
       {/* Admin Routes */}
       <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
-        <Route path="/admin/*" element={<AdminLayout />}>
+        <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="dashboard" element={<SuspenseWrapper><AdminDashboard /></SuspenseWrapper>} />
           <Route path="products" element={<SuspenseWrapper><AdminProducts /></SuspenseWrapper>} />
@@ -155,11 +175,9 @@ function AppRoutes() {
           <Route path="analytics" element={<SuspenseWrapper><AdminAnalytics /></SuspenseWrapper>} />
           <Route path="settings" element={<SuspenseWrapper><AdminSettings /></SuspenseWrapper>} />
           <Route path="settings/:section" element={<SuspenseWrapper><AdminSettings /></SuspenseWrapper>} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>
-
-      {/* 404 */}
-      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }
@@ -171,7 +189,18 @@ function AppRoutes() {
 export default function App() {
   return (
     <AppProviders>
-      <AppRoutes />
+      <AppShell />
     </AppProviders>
+  );
+}
+
+function AppShell() {
+  const theme = useUIStore(state => state.theme);
+
+  return (
+    <>
+      <AppRoutes />
+      <Toaster position="top-right" theme={theme} />
+    </>
   );
 }

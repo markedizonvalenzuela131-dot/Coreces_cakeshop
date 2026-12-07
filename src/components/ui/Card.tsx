@@ -17,10 +17,10 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
 export const Card = forwardRef<HTMLDivElement, CardProps>(
   ({ variant = 'default', padding = 'md', className, children, ...props }, ref) => {
     const variantStyles = {
-      default: 'bg-white rounded-2xl border border-border shadow-card',
-      hover: 'bg-white rounded-2xl border border-border shadow-card hover:shadow-elevated hover:-translate-y-1 transition-all duration-normal',
-      outlined: 'bg-white rounded-2xl border border-border-strong',
-      elevated: 'bg-white rounded-2xl border border-border shadow-elevated',
+      default: 'bg-surface text-text-primary rounded-2xl border border-border shadow-card',
+      hover: 'bg-surface text-text-primary rounded-2xl border border-border shadow-card hover:shadow-elevated hover:-translate-y-1 transition-all duration-normal',
+      outlined: 'bg-surface text-text-primary rounded-2xl border border-border-strong',
+      elevated: 'bg-surface text-text-primary rounded-2xl border border-border shadow-elevated',
     };
 
     const paddingStyles = {

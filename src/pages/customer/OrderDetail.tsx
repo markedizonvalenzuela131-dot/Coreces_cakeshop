@@ -4,7 +4,7 @@
 
 import { useParams, Link } from 'react-router-dom';
 import { ChevronLeft, MapPin, Phone, Mail, Download, Printer, Share2, AlertCircle, CalendarDays } from 'lucide-react';
-import { Button, Badge, Card, StatusBadge } from '@/components/ui';
+import { Button, LinkButton, Badge, Card, StatusBadge } from '@/components/ui';
 import { Breadcrumb } from '@/components/ui';
 import { formatCurrency, formatDate, formatTime, cn, downloadFile, toCalendarDate, escapeCalendarText } from '@/lib/utils';
 import { clsx } from 'clsx';
@@ -53,7 +53,7 @@ export function OrderDetail() {
             <AlertCircle className="w-10 h-10 mx-auto text-primary mb-3" />
             <h1 className="text-heading-lg font-medium text-charcoal-900 mb-2">Order not found</h1>
             <p className="text-body text-text-muted mb-6">We could not find order {id || ''}.</p>
-            <Link to="/orders"><Button>Back to My Orders</Button></Link>
+            <LinkButton to="/orders">Back to My Orders</LinkButton>
           </div>
         </Card>
       </div>
@@ -368,11 +368,9 @@ export function OrderDetail() {
               <div className="p-6 text-center">
                 <h3 className="text-heading-md font-medium text-charcoal-900 mb-2">Order Again?</h3>
                 <p className="text-body-sm text-text-muted mb-4">Browse the catalog to order these cakes again.</p>
-                <Link to="/catalog">
-                  <Button className="w-full" rightIcon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>}>
-                    Browse Cakes
-                  </Button>
-                </Link>
+                <LinkButton to="/catalog" className="w-full" rightIcon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>}>
+                  Browse Cakes
+                </LinkButton>
               </div>
             </Card>
           </div>

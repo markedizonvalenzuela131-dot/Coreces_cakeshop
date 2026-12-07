@@ -16,6 +16,7 @@ interface ModalContextValue {
   closeAll: () => void;
   registerModal: (id: string, close: () => void) => void;
   unregisterModal: (id: string) => void;
+  isTopModal: (id: string) => boolean;
 }
 
 const ModalContext = React.createContext<ModalContextValue | null>(null);
@@ -51,9 +52,13 @@ export function ModalProvider({ children }: ModalProviderProps) {
   const unregisterModal = useCallback((id: string) => {
     modalsRef.current.delete(id);
   }, []);
+  const isTopModal = useCallback((id: string) => {
+    const modalIds = Array.from(modalsRef.current.keys());
+    return modalIds[modalIds.length - 1] === id;
+  }, []);
 
   return (
-    <ModalContext.Provider value={{ closeAll, registerModal, unregisterModal }}>
+    <ModalContext.Provider value={{ closeAll, registerModal, unregisterModal, isTopModal }}>
       {children}
     </ModalContext.Provider>
   );
@@ -97,15 +102,18 @@ export function Modal({
       onCloseRef.current = onClose;
     }, [onClose]);
     const closeModal = useCallback(() => onCloseRef.current(), []);
-    const { registerModal, unregisterModal } = useModalContext();
+    const { registerModal, unregisterModal, isTopModal } = useModalContext();
 
     const modalId = React.useId();
+    const titleId = `${modalId}-title`;
+    const descriptionId = `${modalId}-description`;
 
     // Handle escape key
     useEffect(() => {
       if (!isOpen) return;
 
       const handleKeyDown = (e: KeyboardEvent) => {
+        if (!isTopModal(modalId)) return;
         if (e.key === 'Escape' && closeOnEscape) {
           closeModal();
         }
@@ -147,7 +155,7 @@ export function Modal({
         unregisterModal(modalId);
         previousActiveElement.current?.focus();
       };
-    }, [isOpen, closeOnEscape, closeModal, registerModal, unregisterModal, modalId]);
+    }, [isOpen, closeOnEscape, closeModal, registerModal, unregisterModal, isTopModal, modalId]);
 
     if (!isOpen) return null;
 
@@ -165,8 +173,8 @@ export function Modal({
         onClick={closeOnOverlayClick ? onClose : undefined}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={title ? 'modal-title' : undefined}
-        aria-describedby={description ? 'modal-description' : undefined}
+        aria-labelledby={title ? titleId : undefined}
+        aria-describedby={description ? descriptionId : undefined}
       >
         <div
           ref={modalRef}
@@ -176,8 +184,8 @@ export function Modal({
           {(title || showCloseButton) && (
             <div className="modal-header flex-shrink-0">
               <div>
-                {title && <h2 id="modal-title" className="text-heading-lg font-medium">{title}</h2>}
-                {description && <p id="modal-description" className="text-body-sm text-text-muted mt-1">{description}</p>}
+                {title && <h2 id={titleId} className="text-heading-lg font-medium">{title}</h2>}
+                {description && <p id={descriptionId} className="text-body-sm text-text-muted mt-1">{description}</p>}
               </div>
               {showCloseButton && (
                 <Button
@@ -276,7 +284,7 @@ interface FormModalProps<T> extends Omit<ModalProps, 'children' | 'footer'> {
   onSubmit: (data: T) => Promise<void>;
   submitText?: string;
   cancelText?: string;
-  children: (props: { close: () => void; submitting: boolean }) => ReactNode;
+  children: (props: { close: () => void; submitting: boolean; submitText: string; submit: (data: T) => Promise<void> }) => ReactNode;
   loading?: boolean;
 }
 
@@ -290,15 +298,15 @@ export function FormModal<T>({
   children,
   ...props
 }: FormModalProps<T>) {
-  const [submitting, setSubmitting] = React.useState(initialLoading);
+  const [submitting, setSubmitting] = React.useState(false);
+  const isSubmitting = initialLoading || submitting;
 
-  const handleSubmit = async () => {
+  const submit = async (data: T) => {
+    if (isSubmitting) return;
     setSubmitting(true);
     try {
-      await onSubmit(undefined as unknown as T);
+      await onSubmit(data);
       onClose();
-    } catch (error) {
-      // Error handled by form
     } finally {
       setSubmitting(false);
     }
@@ -310,17 +318,14 @@ export function FormModal<T>({
       onClose={onClose}
       footer={
         <div className="flex w-full justify-end gap-3">
-          <Button variant="outline" onClick={onClose} disabled={submitting}>
+          <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
             {cancelText}
-          </Button>
-          <Button onClick={handleSubmit} loading={submitting} type="submit" form={undefined}>
-            {submitText}
           </Button>
         </div>
       }
       {...props}
     >
-      {children({ close: onClose, submitting })}
+      {children({ close: onClose, submitting: isSubmitting, submitText, submit })}
     </Modal>
   );
 }

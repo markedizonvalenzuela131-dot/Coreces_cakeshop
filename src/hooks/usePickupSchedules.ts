@@ -2,7 +2,7 @@
 // CorecesCake Bakery - usePickupSchedules Hook
 // ============================================================================
 
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import type { PickupScheduleRecord, TimeSlot } from '@/data/mockData.types';
 import { TIME_SLOTS } from '@/data/mockData';
 import { pickupService, type PickupScheduleInput } from '@/services/pickupService';
@@ -52,16 +52,20 @@ export function usePickupSchedules(): UsePickupSchedulesResult {
   const [schedules, setSchedules] = useState<PickupScheduleRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const scheduleRevisionRef = useRef(0);
 
   const refreshSchedules = useCallback(async (silent = false) => {
+    const revisionAtStart = scheduleRevisionRef.current;
     if (!silent) setIsLoading(true);
     try {
       const latestSchedules = await pickupService.getAllPickupSchedules();
-      setSchedules(sortSchedules(latestSchedules));
-      setError(null);
+      if (revisionAtStart === scheduleRevisionRef.current) {
+        setSchedules(sortSchedules(latestSchedules));
+        setError(null);
+      }
     } catch (refreshError) {
       const message = refreshError instanceof Error ? refreshError.message : 'Could not load pickup schedules.';
-      setError(message);
+      if (revisionAtStart === scheduleRevisionRef.current) setError(message);
       throw refreshError;
     } finally {
       if (!silent) setIsLoading(false);
@@ -122,6 +126,7 @@ export function usePickupSchedules(): UsePickupSchedulesResult {
 
   const createSchedule = useCallback(async (schedule: PickupScheduleInput) => {
     const created = await pickupService.createPickupSchedule(schedule);
+    scheduleRevisionRef.current += 1;
     setSchedules((previous) => sortSchedules([...previous, created]));
     setError(null);
     return created;
@@ -129,6 +134,7 @@ export function usePickupSchedules(): UsePickupSchedulesResult {
 
   const updateSchedule = useCallback(async (id: string, updates: Partial<PickupScheduleInput>) => {
     const updated = await pickupService.updatePickupSchedule(id, updates);
+    scheduleRevisionRef.current += 1;
     setSchedules((previous) => sortSchedules(previous.map((schedule) =>
       schedule.pickupScheduleId === id ? updated : schedule
     )));
@@ -138,12 +144,14 @@ export function usePickupSchedules(): UsePickupSchedulesResult {
 
   const deleteSchedule = useCallback(async (id: string) => {
     await pickupService.deletePickupSchedule(id);
+    scheduleRevisionRef.current += 1;
     setSchedules((previous) => previous.filter((schedule) => schedule.pickupScheduleId !== id));
     setError(null);
   }, []);
 
   const bulkCreateSchedules = useCallback(async (scheduleInputs: PickupScheduleInput[]) => {
     const created = await pickupService.bulkCreateSchedules(scheduleInputs);
+    scheduleRevisionRef.current += 1;
     setSchedules((previous) => sortSchedules([...previous, ...created]));
     setError(null);
     return created;

@@ -4,7 +4,7 @@
 
 import React, { ReactNode, useEffect, useMemo, useState } from 'react';
 import { Outlet, Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { useAuth, useUI } from '@/context';
+import { useAuth, useUIStore } from '@/context';
 import { Sidebar, SidebarTrigger } from './Sidebar';
 import { Footer } from './Footer';
 import { cn } from '@/utils';
@@ -39,7 +39,8 @@ export function AdminLayout({ children, className = '' }: AdminLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const { logout } = useAuth();
-  const { theme, toggleTheme } = useUI();
+  const theme = useUIStore(state => state.theme);
+  const toggleTheme = useUIStore(state => state.toggleTheme);
   const isDark = theme === 'dark' || (
     theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches
   );

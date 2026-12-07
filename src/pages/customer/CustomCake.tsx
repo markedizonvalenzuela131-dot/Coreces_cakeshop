@@ -422,10 +422,10 @@ export function CustomCake() {
 
   if (submittedRequestId) {
     return (
-      <main className="min-h-screen bg-warm-50 flex items-center justify-center px-4 py-12">
+      <section className="min-h-screen bg-warm-50 flex items-center justify-center px-4 py-12" aria-labelledby="request-received-title">
         <Card padding="lg" className="w-full max-w-xl text-center">
           <CheckCircle2 className="w-16 h-16 text-success mx-auto mb-4" />
-          <h1 className="text-display-sm font-display font-medium text-charcoal-900 mb-3">
+          <h1 id="request-received-title" className="text-display-sm font-display font-medium text-charcoal-900 mb-3">
             Request received!
           </h1>
           <p className="text-body text-text-muted mb-5">
@@ -438,7 +438,7 @@ export function CustomCake() {
             <Button onClick={() => navigate('/')} size="lg">Back to Home</Button>
           </div>
         </Card>
-      </main>
+      </section>
     );
   }
 
@@ -616,33 +616,44 @@ export function CustomCake() {
                     <div>
                       <label className="label">Cake Size *</label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                        {CUSTOM_CAKE_SIZES.map(s => (
-                          <label
-                            key={s.value}
-                            className={`
-                              relative cursor-pointer
-                              ${form.watch('size') === s.value
-                                ? 'ring-2 ring-primary ring-offset-2'
-                                : 'ring-2 ring-charcoal-100 hover:ring-primary/50'
-                              }
-                              rounded-xl border p-4 transition-all
-                            `}
-                          >
-                            <input
-                              type="radio"
-                              value={s.value}
-                              {...form.register('size')}
-                              className="sr-only"
-                            />
-                            <div className="text-center">
-                              <div className="text-heading-sm font-medium text-charcoal-900">{s.label}</div>
-                              <div className="text-body-sm text-text-muted">{s.description}</div>
-                              <div className="text-body font-semibold text-primary mt-1">
-                                {s.price ? formatCurrency(s.price) : 'Custom quote'}
+                        {CUSTOM_CAKE_SIZES.map(s => {
+                          const isSelected = form.watch('size') === s.value;
+
+                          return (
+                            <label
+                              key={s.value}
+                              className={`
+                                relative cursor-pointer rounded-2xl border-2 p-4 pt-8 text-text-primary
+                                transition-all duration-200 focus-within:ring-2 focus-within:ring-focus
+                                focus-within:ring-offset-2 focus-within:ring-offset-surface
+                                ${isSelected
+                                  ? 'border-accent bg-primary-light ring-2 ring-accent ring-offset-2 ring-offset-surface shadow-card'
+                                  : 'border-border bg-surface hover:border-accent/70 hover:bg-surface-hover'
+                                }
+                              `}
+                            >
+                              {isSelected && (
+                                <CheckCircle2
+                                  className="absolute right-3 top-3 h-5 w-5 text-accent"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <input
+                                type="radio"
+                                value={s.value}
+                                {...form.register('size')}
+                                className="sr-only"
+                              />
+                              <div className="text-center">
+                                <div className="text-heading-sm font-medium text-text-primary">{s.label}</div>
+                                <div className="text-body-sm text-text-secondary">{s.description}</div>
+                                <div className="text-body font-semibold text-primary mt-1">
+                                  {s.price ? formatCurrency(s.price) : 'Custom quote'}
+                                </div>
                               </div>
-                            </div>
-                          </label>
-                        ))}
+                            </label>
+                          );
+                        })}
                       </div>
                       {form.formState.errors.size && (
                         <p className="text-error text-body-sm mt-1">{form.formState.errors.size.message}</p>

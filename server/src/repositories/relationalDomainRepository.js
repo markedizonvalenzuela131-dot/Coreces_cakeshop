@@ -266,7 +266,7 @@ async function loadCustomRequests(executor, userId) {
     designReferences: referencesById.get(row.request_id) || [],
     status: row.status,
     quotedPrice: row.quoted_price == null ? undefined : Number(row.quoted_price),
-    adminNotes: row.admin_notes || undefined,
+    ...(userId ? {} : { adminNotes: row.admin_notes || undefined }),
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
   }));

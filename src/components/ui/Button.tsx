@@ -3,15 +3,42 @@
 // ============================================================================
 
 import React, { forwardRef, ButtonHTMLAttributes } from 'react';
+import { Link, type LinkProps } from 'react-router-dom';
 import { clsx } from 'clsx';
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive';
   size?: 'sm' | 'md' | 'lg' | 'icon';
   loading?: boolean;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
   fullWidth?: boolean;
+}
+
+const baseStyles = 'inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-all duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+
+const variantStyles = {
+  primary: 'bg-primary text-white hover:bg-primary-hover focus-visible:ring-primary active:bg-primary/90 shadow-card hover:shadow-lg',
+  secondary: 'bg-primary-light text-primary hover:bg-primary-light/80 focus-visible:ring-primary active:bg-primary-light shadow-card hover:shadow-lg',
+  outline: 'border border-border-strong bg-surface text-text-primary hover:bg-surface-hover focus-visible:ring-primary active:bg-warm-100',
+  ghost: 'bg-transparent hover:bg-surface-hover focus-visible:ring-primary active:bg-warm-200 text-text-secondary',
+  destructive: 'bg-rose-500 text-white hover:bg-rose-600 focus-visible:ring-rose-500 active:bg-rose-500/90 shadow-card hover:shadow-lg',
+};
+
+const sizeStyles = {
+  sm: 'px-3 py-1.5 text-caption gap-1.5 rounded-xl',
+  md: 'px-4 py-2.5 text-body-sm gap-2 rounded-xl',
+  lg: 'px-6 py-3 text-body-lg gap-2 rounded-xl',
+  icon: 'p-2.5 rounded-xl',
+};
+
+function getButtonClassName(
+  variant: NonNullable<ButtonProps['variant']>,
+  size: NonNullable<ButtonProps['size']>,
+  fullWidth: boolean,
+  className?: string
+) {
+  return clsx(baseStyles, variantStyles[variant], sizeStyles[size], fullWidth && 'w-full', className);
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -30,29 +57,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref
   ) => {
-    const baseStyles = 'inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-all duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none';
-
-    const variantStyles = {
-      primary: 'bg-primary text-white hover:bg-primary-hover focus-visible:ring-primary active:bg-primary/90 shadow-card hover:shadow-lg',
-      secondary: 'bg-primary-light text-primary hover:bg-primary-light/80 focus-visible:ring-primary active:bg-primary-light shadow-card hover:shadow-lg',
-      outline: 'border border-border-strong bg-white hover:bg-warm-50 focus-visible:ring-primary active:bg-warm-100',
-      ghost: 'bg-transparent hover:bg-warm-100 focus-visible:ring-primary active:bg-warm-200 text-charcoal-700',
-      destructive: 'bg-rose-500 text-white hover:bg-rose-600 focus-visible:ring-rose-500 active:bg-rose-500/90 shadow-card hover:shadow-lg',
-    };
-
-    const sizeStyles = {
-      sm: 'px-3 py-1.5 text-caption gap-1.5 rounded-xl',
-      md: 'px-4 py-2.5 text-body-sm gap-2 rounded-xl',
-      lg: 'px-6 py-3 text-body-lg gap-2 rounded-xl',
-      icon: 'p-2.5 rounded-lg',
-    };
-
-    const widthStyles = fullWidth ? 'w-full' : '';
-
     return (
       <button
         ref={ref}
-        className={clsx(baseStyles, variantStyles[variant], sizeStyles[size], widthStyles, className)}
+        className={clsx(getButtonClassName(variant, size, fullWidth, className), 'disabled:opacity-50 disabled:pointer-events-none')}
         disabled={disabled || loading}
         aria-busy={loading}
         {...props}
@@ -84,6 +92,35 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 );
 
 Button.displayName = 'Button';
+
+type LinkButtonProps = Omit<LinkProps, 'className'> & Pick<ButtonProps, 'variant' | 'size' | 'leftIcon' | 'rightIcon' | 'fullWidth'> & {
+  className?: string;
+};
+
+export function LinkButton({
+  variant = 'primary',
+  size = 'md',
+  leftIcon,
+  rightIcon,
+  fullWidth = false,
+  className,
+  children,
+  ...linkProps
+}: LinkButtonProps) {
+  return (
+    <Link
+      {...linkProps}
+      className={clsx(
+        getButtonClassName(variant, size, fullWidth, className),
+        (variant === 'primary' || variant === 'destructive') && '!text-white hover:!text-white'
+      )}
+    >
+      {leftIcon && <span className="flex-shrink-0">{leftIcon}</span>}
+      {children}
+      {rightIcon && <span className="flex-shrink-0">{rightIcon}</span>}
+    </Link>
+  );
+}
 
 // -----------------------------------------------------------------------------
 // Icon Button

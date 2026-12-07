@@ -24,7 +24,7 @@ export function Analytics() {
   const { orders, error: ordersError } = useAdminOrders();
   const periodWindow = useMemo(
     () => getDateWindow(dateRange, new Date(), 'rolling'),
-    [dateRange, orders]
+    [dateRange]
   );
   const periodOrders = useMemo(
     () => orders.filter(order => isInDateWindow(order.orderDate, periodWindow.start, periodWindow.end)),

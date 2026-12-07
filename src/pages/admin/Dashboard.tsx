@@ -5,7 +5,7 @@
 import { useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Users, ShoppingCart, DollarSign, TrendingUp, Package, AlertTriangle, Download, Calendar } from 'lucide-react';
-import { Card, StatCard, Badge, Button, Table, createOrderColumns, Alert } from '@/components/ui';
+import { Card, StatCard, Badge, Button, LinkButton, Table, createOrderColumns, Alert } from '@/components/ui';
 import { formatCurrency, cn } from '@/lib/utils';
 import { clsx } from 'clsx';
 import { useAdminOrders, useAdminProducts } from '@/hooks';
@@ -34,7 +34,7 @@ export function Dashboard() {
     setDateRange(range);
   };
 
-  const rangeWindow = useMemo(() => getDateWindow(dateRange), [dateRange, orders]);
+  const rangeWindow = useMemo(() => getDateWindow(dateRange), [dateRange]);
   const periodOrders = useMemo(
     () => orders.filter(order => isInDateWindow(order.orderDate, rangeWindow.start, rangeWindow.end)),
     [orders, rangeWindow]
@@ -232,9 +232,7 @@ export function Dashboard() {
                 <p className="text-body-sm text-text-muted">{lowStockProducts.filter(p => p.status === 'Out of Stock').length} product(s) out of stock, {lowStockProducts.filter(p => p.status === 'Low Stock').length} running low</p>
               </div>
             </div>
-            <Link to="/admin/products?stock=low">
-              <Button variant="ghost" size="sm">View Products</Button>
-            </Link>
+            <LinkButton to="/admin/products?stock=low" variant="ghost" size="sm">View Products</LinkButton>
           </div>
         </Alert>
       )}
@@ -311,9 +309,7 @@ export function Dashboard() {
           <Card>
             <div className="p-6 border-b border-border flex items-center justify-between">
               <h2 className="text-heading-lg font-medium text-charcoal-900">Recent Orders</h2>
-              <Link to="/admin/orders">
-                <Button variant="ghost" size="sm">View All</Button>
-              </Link>
+              <LinkButton to="/admin/orders" variant="ghost" size="sm">View All</LinkButton>
             </div>
             <Table
               columns={createOrderColumns(
@@ -331,9 +327,7 @@ export function Dashboard() {
           <Card>
             <div className="p-6 border-b border-border flex items-center justify-between">
               <h2 className="text-heading-lg font-medium text-charcoal-900">Top Selling Products</h2>
-              <Link to="/admin/products">
-                <Button variant="ghost" size="sm">View All</Button>
-              </Link>
+              <LinkButton to="/admin/products" variant="ghost" size="sm">View All</LinkButton>
             </div>
             <div className="divide-y divide-border">
               {topProducts.map((product, index) => (
@@ -373,38 +367,30 @@ export function Dashboard() {
               <h2 className="text-heading-lg font-medium text-charcoal-900">Quick Actions</h2>
             </div>
             <div className="p-6 space-y-3">
-              <Link to="/admin/products/new">
-                <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<Package className="w-5 h-5" />}>
-                  <div>
-                    <p className="font-medium text-charcoal-900">Add New Product</p>
-                    <p className="text-body-sm text-text-muted">Create a new cake listing</p>
-                  </div>
-                </Button>
-              </Link>
-              <Link to="/admin/categories/new">
-                <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" /></svg>}>
-                  <div>
-                    <p className="font-medium text-charcoal-900">Add Category</p>
-                    <p className="text-body-sm text-text-muted">Organize your products</p>
-                  </div>
-                </Button>
-              </Link>
-              <Link to="/admin/pickup/new">
-                <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>}>
-                  <div>
-                    <p className="font-medium text-charcoal-900">Add Pickup Schedule</p>
-                    <p className="text-body-sm text-text-muted">Set available time slots</p>
-                  </div>
-                </Button>
-              </Link>
-              <Link to="/admin/orders?status=Pending">
-                <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<ShoppingCart className="w-5 h-5" />}>
-                  <div>
-                    <p className="font-medium text-charcoal-900">Process Pending Orders</p>
-                    <p className="text-body-sm text-text-muted">Review and confirm new orders</p>
-                  </div>
-                </Button>
-              </Link>
+              <LinkButton to="/admin/products/new" variant="outline" className="w-full justify-start gap-3" leftIcon={<Package className="w-5 h-5" />}>
+                <div>
+                  <p className="font-medium text-charcoal-900">Add New Product</p>
+                  <p className="text-body-sm text-text-muted">Create a new cake listing</p>
+                </div>
+              </LinkButton>
+              <LinkButton to="/admin/categories" variant="outline" className="w-full justify-start gap-3" leftIcon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414 0.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" /></svg>}>
+                <div>
+                  <p className="font-medium text-charcoal-900">Manage Categories</p>
+                  <p className="text-body-sm text-text-muted">Organize your products</p>
+                </div>
+              </LinkButton>
+              <LinkButton to="/admin/pickup" variant="outline" className="w-full justify-start gap-3" leftIcon={<Calendar className="w-5 h-5" />}>
+                <div>
+                  <p className="font-medium text-charcoal-900">Manage Pickup Schedule</p>
+                  <p className="text-body-sm text-text-muted">Set available time slots</p>
+                </div>
+              </LinkButton>
+              <LinkButton to="/admin/orders?status=Pending" variant="outline" className="w-full justify-start gap-3" leftIcon={<ShoppingCart className="w-5 h-5" />}>
+                <div>
+                  <p className="font-medium text-charcoal-900">Process Pending Orders</p>
+                  <p className="text-body-sm text-text-muted">Review and confirm new orders</p>
+                </div>
+              </LinkButton>
             </div>
           </Card>
 
@@ -470,9 +456,7 @@ export function Dashboard() {
                 ))}
               </div>
               <div className="p-4 border-t border-border">
-                <Link to="/admin/products?stock=low">
-                  <Button variant="outline" className="w-full" size="sm">View All Products</Button>
-                </Link>
+                <LinkButton to="/admin/products?stock=low" variant="outline" className="w-full" size="sm">View All Products</LinkButton>
               </div>
             </Card>
           )}

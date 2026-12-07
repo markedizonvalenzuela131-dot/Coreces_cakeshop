@@ -294,33 +294,34 @@ export function useAdminOrders(): UseOrdersResult & {
   deleteOrder: (orderId: string) => Promise<void>;
 } {
   const base = useOrders();
+  const { orders, refresh } = base;
   const [isMutating, setIsMutating] = useState(false);
 
   const updateOrderStatus = useCallback(async (orderId: string, status: OrderStatusName, reason?: string) => {
     setIsMutating(true);
     try {
-      const current = base.orders.find(order => order.orderId === orderId);
+      const current = orders.find(order => order.orderId === orderId);
       if (!current) throw new Error(`Order "${orderId}" was not found`);
       if (status === current.statusName) return;
       await updateStoredOrderStatus(orderId, status, current.statusName, reason);
-      await base.refresh();
+      await refresh();
     } finally {
       setIsMutating(false);
     }
-  }, [base.orders, base.refresh]);
+  }, [orders, refresh]);
 
   const deleteOrder = useCallback(async (orderId: string) => {
     setIsMutating(true);
     try {
-      if (!base.orders.some(order => order.orderId === orderId)) {
+      if (!orders.some(order => order.orderId === orderId)) {
         throw new Error(`Order "${orderId}" was not found`);
       }
       await deleteStoredOrder(orderId);
-      await base.refresh();
+      await refresh();
     } finally {
       setIsMutating(false);
     }
-  }, [base.orders, base.refresh]);
+  }, [orders, refresh]);
 
   return {
     ...base,

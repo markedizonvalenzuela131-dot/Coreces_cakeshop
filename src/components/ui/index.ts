@@ -3,7 +3,7 @@
 // ============================================================================
 
 // Button
-export { Button, IconButton, ButtonGroup, ToggleButton } from './Button';
+export { Button, LinkButton, IconButton, ButtonGroup, ToggleButton } from './Button';
 
 // Input
 export {

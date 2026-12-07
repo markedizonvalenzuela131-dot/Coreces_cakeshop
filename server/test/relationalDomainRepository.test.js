@@ -47,6 +47,40 @@ test('projects inventory balances from ledger movements into the existing UI sha
   });
 });
 
+test("lists only a customer's custom cake requests without exposing admin notes", async () => {
+  const statements = [];
+  const executor = {
+    async execute(sql, params = []) {
+      statements.push({ sql, params });
+      if (sql.includes('FROM custom_requests')) return [[{
+        request_id: 'CR-1',
+        customer_id: 'customer-1',
+        customer_name: 'Customer One',
+        customer_email: 'customer@example.com',
+        customer_phone: '+639123456789',
+        occasion: 'Birthday',
+        description: 'Vanilla cake',
+        preferred_date: '2026-12-20',
+        status: 'submitted',
+        quoted_price: null,
+        admin_notes: 'Internal note',
+        created_at: new Date('2026-12-01T10:00:00.000Z'),
+        updated_at: new Date('2026-12-01T10:00:00.000Z'),
+      }]];
+      if (sql.includes('FROM custom_request_flavors')) return [[]];
+      if (sql.includes('FROM custom_request_design_references')) return [[]];
+      throw new Error(`Unexpected SQL in test: ${sql}`);
+    },
+  };
+
+  const requests = await listRelationalCollection(executor, 'customRequests', 'customer-1');
+
+  assert.match(statements[0].sql, /WHERE customer_id = \?/);
+  assert.deepEqual(statements[0].params, ['customer-1']);
+  assert.equal(requests[0].status, 'submitted');
+  assert.equal('adminNotes' in requests[0], false);
+});
+
 test('replaces inventory with movements and archives omitted items instead of deleting history', async () => {
   const statements = [];
   const executor = {

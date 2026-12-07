@@ -2,11 +2,63 @@
 // SweetCrumb Bakery - Dropdown Components
 // ============================================================================
 
-import { useRef, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { useRef, useEffect, useLayoutEffect, useState, useId, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
-import { ChevronDown, Check, X, MoreHorizontal } from 'lucide-react';
+import { ChevronDown, Check, MoreHorizontal } from 'lucide-react';
 import { Button } from './Button';
+
+function usePortalMenuPosition<T extends HTMLElement>(
+  isOpen: boolean,
+  triggerRef: RefObject<T>,
+  menuRef: RefObject<HTMLDivElement>
+) {
+  const [position, setPosition] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setPosition(null);
+      return;
+    }
+
+    const updatePosition = () => {
+      const trigger = triggerRef.current;
+      const menu = menuRef.current;
+      if (!trigger || !menu) return;
+
+      const triggerRect = trigger.getBoundingClientRect();
+      const viewportPadding = 8;
+      const width = Math.min(
+        Math.max(triggerRect.width, menu.scrollWidth),
+        window.innerWidth - viewportPadding * 2
+      );
+      const spaceBelow = Math.max(0, window.innerHeight - triggerRect.bottom - viewportPadding);
+      const spaceAbove = Math.max(0, triggerRect.top - viewportPadding);
+      const openAbove = spaceBelow < Math.min(menu.scrollHeight, 240) && spaceAbove > spaceBelow;
+      const maxHeight = Math.min(240, openAbove ? spaceAbove : spaceBelow);
+      const visibleHeight = Math.min(menu.scrollHeight, maxHeight);
+      const top = openAbove
+        ? triggerRect.top - visibleHeight
+        : triggerRect.bottom;
+      const left = Math.max(
+        viewportPadding,
+        Math.min(triggerRect.left, window.innerWidth - width - viewportPadding)
+      );
+
+      setPosition({ top, left, width, maxHeight });
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [isOpen, triggerRef, menuRef]);
+
+  return position;
+}
 
 // -----------------------------------------------------------------------------
 // Dropdown Menu
@@ -248,7 +300,9 @@ export function SelectDropdown({
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const highlightedIndex = useRef(-1);
+  const listboxId = useId();
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const menuPosition = usePortalMenuPosition(isOpen, triggerRef, menuRef);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -267,8 +321,10 @@ export function SelectDropdown({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!isOpen) return;
 
-      const enabledOptions = options.filter(o => !o.disabled);
-      const maxIndex = enabledOptions.length - 1;
+      const enabledIndexes = options
+        .map((option, index) => option.disabled ? -1 : index)
+        .filter(index => index >= 0);
+      const currentPosition = enabledIndexes.indexOf(highlightedIndex);
 
       switch (event.key) {
         case 'Escape':
@@ -277,17 +333,21 @@ export function SelectDropdown({
           break;
         case 'ArrowDown':
           event.preventDefault();
-          highlightedIndex.current = Math.min(highlightedIndex.current + 1, maxIndex);
+          if (enabledIndexes.length) {
+            setHighlightedIndex(enabledIndexes[Math.min(currentPosition + 1, enabledIndexes.length - 1)]);
+          }
           break;
         case 'ArrowUp':
           event.preventDefault();
-          highlightedIndex.current = Math.max(highlightedIndex.current - 1, 0);
+          if (enabledIndexes.length) {
+            setHighlightedIndex(enabledIndexes[Math.max(currentPosition - 1, 0)]);
+          }
           break;
         case 'Enter':
         case ' ':
           event.preventDefault();
-          if (highlightedIndex.current >= 0) {
-            onChange(enabledOptions[highlightedIndex.current].value);
+          if (highlightedIndex >= 0 && !options[highlightedIndex]?.disabled) {
+            onChange(options[highlightedIndex].value);
             setIsOpen(false);
           }
           break;
@@ -301,16 +361,26 @@ export function SelectDropdown({
       document.addEventListener('keydown', handleKeyDown);
     }
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, options, onChange]);
+  }, [isOpen, options, onChange, highlightedIndex]);
 
   const selectedOption = options.find(o => o.value === value);
+  const openMenu = () => {
+    const selectedIndex = options.findIndex(option => option.value === value && !option.disabled);
+    const firstEnabledIndex = options.findIndex(option => !option.disabled);
+    setHighlightedIndex(selectedIndex >= 0 ? selectedIndex : firstEnabledIndex);
+    setIsOpen(true);
+  };
 
   return (
     <div className="relative" ref={containerRef}>
       <button
         type="button"
         ref={triggerRef}
-        onClick={() => !disabled && setIsOpen(!isOpen)}
+        onClick={() => {
+          if (disabled) return;
+          if (isOpen) setIsOpen(false);
+          else openMenu();
+        }}
         disabled={disabled}
         className={clsx(
           'input w-full justify-between pr-10',
@@ -320,9 +390,11 @@ export function SelectDropdown({
           className
         )}
         aria-haspopup="listbox"
+        role="combobox"
         aria-expanded={isOpen}
+        aria-controls={isOpen ? listboxId : undefined}
         aria-label={ariaLabel}
-        aria-activedescendant={isOpen && highlightedIndex.current >= 0 ? `option-${highlightedIndex.current}` : undefined}
+        aria-activedescendant={isOpen && highlightedIndex >= 0 ? `${listboxId}-option-${highlightedIndex}` : undefined}
       >
         <span className={clsx('truncate', !selectedOption && placeholder && 'text-text-muted')}>
           {selectedOption?.label || placeholder || 'Select...'}
@@ -340,13 +412,24 @@ export function SelectDropdown({
         <div
           ref={menuRef}
           className="dropdown-menu right-0 left-0 max-h-60 overflow-y-auto"
+          id={listboxId}
+          style={{
+            position: 'fixed',
+            top: menuPosition?.top ?? 0,
+            left: menuPosition?.left ?? 0,
+            right: 'auto',
+            width: menuPosition?.width,
+            maxHeight: menuPosition?.maxHeight,
+            marginTop: 0,
+            visibility: menuPosition ? 'visible' : 'hidden',
+          }}
           role="listbox"
           aria-label={ariaLabel}
         >
           {options.map((option, index) => (
             <button
               key={option.value}
-              id={`option-${index}`}
+              id={`${listboxId}-option-${index}`}
               type="button"
               role="option"
               tabIndex={-1}
@@ -357,12 +440,12 @@ export function SelectDropdown({
                   setIsOpen(false);
                 }
               }}
-              onMouseEnter={() => { highlightedIndex.current = index; }}
+              onMouseEnter={() => setHighlightedIndex(index)}
               className={clsx(
                 'dropdown-item w-full',
                 option.value === value && 'bg-primary-light text-primary',
                 option.disabled && 'opacity-50 cursor-not-allowed',
-                highlightedIndex.current === index && 'bg-warm-50'
+                highlightedIndex === index && 'bg-warm-50'
               )}
               aria-selected={option.value === value}
               aria-disabled={option.disabled}
@@ -417,6 +500,8 @@ export function MultiSelectDropdown({
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const listboxId = useId();
+  const menuPosition = usePortalMenuPosition(isOpen, triggerRef, menuRef);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -458,6 +543,7 @@ export function MultiSelectDropdown({
         )}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
+        aria-controls={isOpen ? listboxId : undefined}
         aria-label={ariaLabel}
       >
         <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
@@ -469,18 +555,6 @@ export function MultiSelectDropdown({
                   className="badge badge-primary inline-flex items-center gap-1"
                 >
                   {label}
-                  <button
-                    type="button"
-                    onClick={e => {
-                      e.stopPropagation();
-                      const option = selectedOptions.find(item => item.label === label);
-                      if (option) toggleValue(option.value);
-                    }}
-                    className="p-0.5 rounded hover:bg-primary/20"
-                    aria-label={`Remove ${label}`}
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
                 </span>
               ))}
               {remainingCount > 0 && (
@@ -504,7 +578,18 @@ export function MultiSelectDropdown({
         <div
           ref={menuRef}
           className="dropdown-menu right-0 left-0 max-h-60 overflow-y-auto"
+          style={{
+            position: 'fixed',
+            top: menuPosition?.top ?? 0,
+            left: menuPosition?.left ?? 0,
+            right: 'auto',
+            width: menuPosition?.width,
+            maxHeight: menuPosition?.maxHeight,
+            marginTop: 0,
+            visibility: menuPosition ? 'visible' : 'hidden',
+          }}
           role="listbox"
+          id={listboxId}
           aria-label={ariaLabel}
         >
           {options.map((option) => {

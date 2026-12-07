@@ -11,6 +11,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth } from '@/context';
+import { BrandLogo } from '@/components/layout/BrandLogo';
 
 
 // -----------------------------------------------------------------------------
@@ -53,10 +54,11 @@ export function Login() {
   const onSubmit = async (data: LoginFormData) => {
     setError(null);
     const username = data.username.trim();
+    const password = data.password.trim();
 
     try {
       await login(
-        { username, password: data.password },
+        { username, password },
         isAdmin ? 'admin' : 'customer'
       );
 
@@ -75,7 +77,7 @@ export function Login() {
 
       navigate(destination, { replace: true });
     } catch (err) {
-      setError('Invalid username or password. Please try again.');
+      setError(err instanceof Error ? err.message : 'Sign in failed. Please try again.');
     }
   };
 
@@ -88,12 +90,8 @@ export function Login() {
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center justify-center gap-2 mb-6">
-            <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-primary to-warm-500 flex items-center justify-center">
-              <svg className="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM12 8C13.1 8 14 8.9 14 10C14 11.1 13.1 12 12 12C10.9 12 10 11.1 10 10C10 8.9 10.9 8 12 8ZM12 14C13.1 14 14 14.9 14 16C14 17.1 13.1 18 12 18C10.9 18 10 17.1 10 16C10 14.9 10.9 14 12 14ZM4 20V18C4 16.34 5.34 15 7 15H17C18.66 15 20 16.34 20 18V20H4Z" />
-              </svg>
-            </div>
+          <Link to="/" className="inline-flex items-center justify-center gap-2 mb-6" aria-label="CorecesCake home">
+            <BrandLogo className="h-14 w-14" />
           </Link>
           <h1 className="text-display-md font-display font-medium text-charcoal-900">
             {isAdmin ? 'Admin Login' : 'Welcome Back'}

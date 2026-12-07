@@ -233,7 +233,7 @@ export function Customers() {
   };
 
   // Table columns
-  const columns = useMemo(() => [
+  const columns = [
     {
       key: 'customerId',
       header: 'Customer ID',
@@ -309,7 +309,7 @@ export function Customers() {
       ),
       width: '100px',
     },
-  ], []);
+  ];
 
   const stats = useMemo(() => {
     const total = customers.length;

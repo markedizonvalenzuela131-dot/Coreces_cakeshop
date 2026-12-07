@@ -577,6 +577,28 @@ export async function retry<T>(
 }
 
 // -----------------------------------------------------------------------------
+// Image Fit Utilities
+// -----------------------------------------------------------------------------
+
+/**
+ * Returns the appropriate object-fit class for product images based on category.
+ * Cookies & Brownies (categoryId '5') uses object-contain to show full portrait images.
+ * All other categories use object-cover for consistent cropping.
+ */
+export function getProductImageFitClass(categoryId?: string): string {
+  // Cookies & Brownies categoryId is '5'
+  return categoryId === '5' ? 'object-contain' : 'object-cover';
+}
+
+/**
+ * Returns the appropriate background color class for product images with object-contain.
+ * This ensures the image blends well with the container when letterboxing/pillarboxing occurs.
+ */
+export function getProductImageBgClass(categoryId?: string): string {
+  return categoryId === '5' ? 'bg-warm-50' : 'bg-warm-50';
+}
+
+// -----------------------------------------------------------------------------
 // File Download Utility
 // -----------------------------------------------------------------------------
 

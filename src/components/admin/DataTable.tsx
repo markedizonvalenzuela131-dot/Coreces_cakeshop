@@ -57,26 +57,28 @@ function SortableHeader<T>({
   onSort: (key: keyof T | string) => void;
 }) {
   if (!column.sortable) {
-    return <th className="px-4 py-3 text-left text-body-sm font-medium text-text-secondary">{column.header}</th>;
+    return <th scope="col" className="px-4 py-3 text-left text-body-sm font-medium text-text-secondary">{column.header}</th>;
   }
 
   const isActive = sortKey === column.key;
   return (
-    <button
-      onClick={() => onSort(column.key)}
-      className="flex items-center gap-1.5 px-4 py-3 text-left text-body-sm font-medium text-text-secondary hover:text-charcoal-900 transition-colors"
-      style={{ width: column.width }}
-    >
-      {column.header}
-      {isActive ? (
-        sortDirection === 'asc' ? <ChevronUp className="w-4 h-4 text-primary" /> : <ChevronDown className="w-4 h-4 text-primary" />
-      ) : (
-        <div className="flex flex-col -space-y-1 opacity-40">
-          <ChevronUp className="w-3 h-3" />
-          <ChevronDown className="w-3 h-3" />
-        </div>
-      )}
-    </button>
+    <th scope="col" style={{ width: column.width }}>
+      <button
+        type="button"
+        onClick={() => onSort(column.key)}
+        className="flex items-center gap-1.5 px-4 py-3 text-left text-body-sm font-medium text-text-secondary hover:text-charcoal-900 transition-colors"
+      >
+        {column.header}
+        {isActive ? (
+          sortDirection === 'asc' ? <ChevronUp className="w-4 h-4 text-primary" /> : <ChevronDown className="w-4 h-4 text-primary" />
+        ) : (
+          <div className="flex flex-col -space-y-1 opacity-40">
+            <ChevronUp className="w-3 h-3" />
+            <ChevronDown className="w-3 h-3" />
+          </div>
+        )}
+      </button>
+    </th>
   );
 }
 
@@ -282,7 +284,8 @@ export function DataTable<T extends Record<string, unknown>>({
   useEffect(() => {
     if (selectAllCheckboxRef.current) {
       const allSelected = paginatedData.length > 0 && paginatedData.every(row => selectedKeys.includes(keyExtractor(row)));
-      const someSelected = selectedKeys.length > 0 && paginatedData.some(row => !selectedKeys.includes(keyExtractor(row)));
+      const selectedOnPage = paginatedData.filter(row => selectedKeys.includes(keyExtractor(row))).length;
+      const someSelected = selectedOnPage > 0 && selectedOnPage < paginatedData.length;
       selectAllCheckboxRef.current.indeterminate = someSelected && !allSelected;
     }
   }, [selectedKeys, paginatedData, keyExtractor]);

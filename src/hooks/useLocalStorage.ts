@@ -2,7 +2,7 @@
 // CorecesCake Bakery - useLocalStorage Hook
 // ============================================================================
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -53,13 +53,18 @@ export function useLocalStorage<T>(
       return defaultValue;
     }
   });
+  const storedValueRef = useRef(storedValue);
+
+  useEffect(() => {
+    storedValueRef.current = storedValue;
+  }, [storedValue]);
 
   // Update localStorage when state changes
   const setValue = useCallback(
     (value: T | ((prev: T) => T)) => {
       try {
-        // Allow value to be a function for lazy initialization
-        const valueToStore = value instanceof Function ? value(storedValue) : value;
+        const valueToStore = value instanceof Function ? value(storedValueRef.current) : value;
+        storedValueRef.current = valueToStore;
         setStoredValue(valueToStore);
         localStorage.setItem(key, serializer(valueToStore));
         if (onChange) onChange(valueToStore);
@@ -67,13 +72,14 @@ export function useLocalStorage<T>(
         if (onError) onError(error as Error);
       }
     },
-    [key, serializer, storedValue, onChange, onError]
+    [key, serializer, onChange, onError]
   );
 
   // Remove value from localStorage
   const removeValue = useCallback(() => {
     try {
       localStorage.removeItem(key);
+      storedValueRef.current = defaultValue;
       setStoredValue(defaultValue);
       if (onChange) onChange(defaultValue);
     } catch (error) {
@@ -87,12 +93,14 @@ export function useLocalStorage<T>(
       if (event.key === key && event.newValue !== null) {
         try {
           const newValue = deserializer(event.newValue);
+          storedValueRef.current = newValue;
           setStoredValue(newValue);
           if (onChange) onChange(newValue);
         } catch (error) {
           if (onError) onError(error as Error);
         }
       } else if (event.key === key && event.newValue === null) {
+        storedValueRef.current = defaultValue;
         setStoredValue(defaultValue);
         if (onChange) onChange(defaultValue);
       }

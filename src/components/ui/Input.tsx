@@ -20,7 +20,8 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   ({ label, error, hint, leftIcon, rightIcon, fullWidth = true, className, id, ...props }, ref) => {
-    const inputId = id || `input-${React.useId()}`;
+    const generatedId = React.useId();
+    const inputId = id || `input-${generatedId}`;
 
     return (
       <div className={clsx('form-field', fullWidth && 'w-full')}>
@@ -87,7 +88,8 @@ interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
   ({ label, error, hint, fullWidth = true, className, id, ...props }, ref) => {
-    const textareaId = id || `textarea-${React.useId()}`;
+    const generatedId = React.useId();
+    const textareaId = id || `textarea-${generatedId}`;
 
     return (
       <div className={clsx('form-field', fullWidth && 'w-full')}>
@@ -146,7 +148,8 @@ interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'onC
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(
   ({ label, error, hint, options, placeholder, fullWidth = true, className, id, onChange, onValueChange, ...props }, ref) => {
-    const selectId = id || `select-${React.useId()}`;
+    const generatedId = React.useId();
+    const selectId = id || `select-${generatedId}`;
 
     return (
       <div className={clsx('form-field', fullWidth && 'w-full')}>
@@ -219,7 +222,8 @@ type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 't
 
 export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
   ({ label, description, error, checked, indeterminate = false, className, id, onChange, ...props }, ref) => {
-    const checkboxId = id || `checkbox-${React.useId()}`;
+    const generatedId = React.useId();
+    const checkboxId = id || `checkbox-${generatedId}`;
 
     const setInputRef = (node: HTMLInputElement | null) => {
       if (typeof ref === 'function') {
@@ -375,7 +379,8 @@ type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'onCha
 
 export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
   ({ label, description, checked = false, className, id, onChange, disabled, ...props }, ref) => {
-    const switchId = id || `switch-${React.useId()}`;
+    const generatedId = React.useId();
+    const switchId = id || `switch-${generatedId}`;
 
     return (
       <div className="form-field">

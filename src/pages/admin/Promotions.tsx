@@ -303,7 +303,7 @@ export function Promotions() {
   };
 
   // Table columns
-  const columns = useMemo(() => [
+  const columns = [
     {
       key: 'promotionId',
       header: 'Promo ID',
@@ -448,7 +448,7 @@ export function Promotions() {
       ),
       width: '100px',
     },
-  ], []);
+  ];
 
   const stats = useMemo(() => {
     const total = promotions.length;

@@ -2,42 +2,29 @@
 // CorecesCake Bakery - Home Page
 // ============================================================================
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Truck, Shield, Heart, Sparkles, Cake } from 'lucide-react';
-import { Button, Input } from '@/components/ui';
+import { Button, LinkButton, Input } from '@/components/ui';
 import { Card } from '@/components/ui';
 import { ProductCard } from '@/components/products';
-import { useCart } from '@/context';
+import { useCart, useFavorites } from '@/context';
 import { toast } from '@/context';
-import { MOCK_CATEGORIES, MOCK_PRODUCTS } from '@/data/mockData';
+import { useProducts } from '@/hooks/useProducts';
+import { MOCK_CATEGORIES } from '@/data/mockData';
 import type { ProductRecord } from '@/data/mockData.types';
 import { formatCurrency } from '@/lib/utils';
 
 // -----------------------------------------------------------------------------
-// Data from centralized mock data
+// Static configuration (not dependent on product data)
 // -----------------------------------------------------------------------------
 
-const homepageCarouselProducts: ProductRecord[] = ['1', '4', '6']
-  .map(productId => MOCK_PRODUCTS.find(product => product.productId === productId))
-  .filter((product): product is ProductRecord => Boolean(product));
-
-const featuredProducts = homepageCarouselProducts;
-
 const categoryImages: Record<string, string> = {
-  'Celebration Cakes': '/cakes/chocolate-fudge.jpg',
+  'Celebration Cakes': '/cakes/black-forest-cake.jpg',
   'Wedding Cakes': '/cakes/white-wedding.jpg',
   Cupcakes: '/cakes/fresh-muffins.jpg',
   Pastries: '/cakes/strawberry-shortcake.jpg',
 };
-
-const categories = MOCK_CATEGORIES.slice(0, 4).map(cat => ({
-  id: cat.categoryId,
-  name: cat.categoryName,
-  description: cat.description,
-  image: categoryImages[cat.categoryName] ?? '/placeholder-cake.svg',
-  count: cat.productCount,
-}));
 
 const features = [
   {
@@ -48,7 +35,7 @@ const features = [
   {
     icon: Shield,
     title: 'Quality Guaranteed',
-    description: '100% satisfaction or we\'ll make it right',
+    description: "100% satisfaction or we'll make it right",
   },
   {
     icon: Heart,
@@ -62,15 +49,28 @@ const features = [
   },
 ];
 
+// Product ID constants for each homepage section
+// These define which products SHOULD appear in each section
+// The actual products are fetched reactively via useProducts hook
+const HERO_CAROUSEL_PRODUCT_SLUGS = ['classic-chocolate-cake', 'mango-delight-cake', 'cookies-and-cream-cake'] as const;
+const FEATURED_PRODUCT_SLUGS = ['vanilla-dream-cake', 'red-velvet-cake', 'strawberry-shortcake'] as const;
+const SEASONAL_PRODUCT_SLUGS = [
+  'red-velvet-heart-cake',
+  'mothers-floral-cake',
+  'christmas-chocolate-cake',
+  'halloween-spider-web-cake',
+] as const;
+
 // -----------------------------------------------------------------------------
 // Hero Section
 // -----------------------------------------------------------------------------
 
-function Hero() {
+function Hero({ homepageCarouselProducts }: { homepageCarouselProducts: ProductRecord[] }) {
   const [activeSlide, setActiveSlide] = React.useState(0);
   const [carouselPaused, setCarouselPaused] = React.useState(false);
   const activeProduct = homepageCarouselProducts[activeSlide];
 
+  // Handle empty carousel - useEffect must be called unconditionally for React hooks rules
   React.useEffect(() => {
     if (carouselPaused || homepageCarouselProducts.length < 2) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -80,7 +80,63 @@ function Hero() {
     }, 5500);
 
     return () => window.clearInterval(timer);
-  }, [carouselPaused]);
+  }, [carouselPaused, homepageCarouselProducts.length]);
+
+  // Show fallback instead of null when no products
+  if (homepageCarouselProducts.length === 0) {
+    return (
+      <section className="customer-hero relative overflow-hidden bg-gradient-to-br from-warm-50 via-cream-50 to-white py-12 text-charcoal-900 sm:py-16 lg:py-20 dark:text-charcoal-50">
+        <div className="pointer-events-none absolute -left-24 top-0 h-72 w-72 rounded-full bg-primary-light/60 blur-3xl" />
+        <div className="container-page">
+          <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
+            <div className="relative z-10 max-w-2xl">
+              <span className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/10 bg-white/80 px-4 py-2 text-body-sm font-medium text-primary shadow-sm dark:border-border dark:bg-charcoal-800 dark:text-accent">
+                <Cake className="h-4 w-4" />
+                Freshly baked for your special moments
+              </span>
+
+              <h1 className="mb-5 text-display-xl font-display font-medium text-charcoal-900 text-balance dark:text-charcoal-50">
+                A little sweetness for your{' '}
+                <span className="text-primary dark:text-accent">big moments.</span>
+              </h1>
+
+              <p className="mb-8 max-w-xl text-body-lg text-text-secondary text-pretty dark:text-charcoal-200">
+                Celebrate birthdays, weddings, and everything in between with handcrafted cakes
+                made fresh and finished with care.
+              </p>
+
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <LinkButton to="/catalog" size="lg" rightIcon={<ArrowRight className="h-5 w-5" />}>
+                  Find Your Favorite
+                </LinkButton>
+                <LinkButton
+                  to="/custom-cake"
+                  variant="outline"
+                  size="lg"
+                  className="dark:border-border-strong dark:bg-charcoal-800 dark:text-charcoal-50 dark:hover:bg-charcoal-700"
+                >
+                  Create a Custom Cake
+                </LinkButton>
+              </div>
+
+              <p className="mt-6 text-body-sm text-text-muted dark:text-charcoal-300">
+                Small-batch baking, beautiful designs, and a whole lot of love in every slice.
+              </p>
+            </div>
+            <div className="relative mx-auto w-full max-w-xl aspect-[4/3] overflow-hidden rounded-[2rem] border-4 border-white bg-charcoal-100 shadow-2xl dark:border-charcoal-700">
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div className="text-center text-text-muted p-8">
+                  <Cake className="w-16 h-16 mx-auto mb-4 text-primary/30" />
+                  <p className="text-body">No featured cakes available</p>
+                  <p className="text-body-sm">Add products in admin to display here</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   const showPreviousCake = () => {
     setActiveSlide(current => (current - 1 + homepageCarouselProducts.length) % homepageCarouselProducts.length);
@@ -112,16 +168,17 @@ function Hero() {
             </p>
 
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Link to="/catalog">
-                <Button size="lg" rightIcon={<ArrowRight className="h-5 w-5" />}>
-                  Find Your Favorite
-                </Button>
-              </Link>
-              <Link to="/custom-cake">
-                <Button variant="outline" size="lg" className="dark:border-border-strong dark:bg-charcoal-800 dark:text-charcoal-50 dark:hover:bg-charcoal-700">
-                  Create a Custom Cake
-                </Button>
-              </Link>
+              <LinkButton to="/catalog" size="lg" rightIcon={<ArrowRight className="h-5 w-5" />}>
+                Find Your Favorite
+              </LinkButton>
+              <LinkButton
+                to="/custom-cake"
+                variant="outline"
+                size="lg"
+                className="dark:border-border-strong dark:bg-charcoal-800 dark:text-charcoal-50 dark:hover:bg-charcoal-700"
+              >
+                Create a Custom Cake
+              </LinkButton>
             </div>
 
             <p className="mt-6 text-body-sm text-text-muted dark:text-charcoal-300">
@@ -250,7 +307,11 @@ function Features() {
 // Categories Section
 // -----------------------------------------------------------------------------
 
-function Categories() {
+interface CategoriesProps {
+  categories: Array<{ id: string; name: string; description: string; image: string; count: number }>;
+}
+
+function Categories({ categories }: CategoriesProps) {
   return (
     <section className="section bg-warm-50">
       <div className="container-page">
@@ -290,11 +351,9 @@ function Categories() {
         </div>
 
         <div className="text-center mt-10">
-          <Link to="/catalog">
-            <Button variant="outline" rightIcon={<ArrowRight className="w-5 h-5" />}>
-              View All Categories
-            </Button>
-          </Link>
+          <LinkButton to="/catalog" variant="outline" rightIcon={<ArrowRight className="w-5 h-5" />}>
+            View All Categories
+          </LinkButton>
         </div>
       </div>
     </section>
@@ -306,11 +365,14 @@ function Categories() {
 // -----------------------------------------------------------------------------
 
 interface FeaturedProductsProps {
+  products: ProductRecord[];
   onAddToCart: (product: ProductRecord) => void;
   onViewDetails: (product: ProductRecord) => void;
+  onToggleFavorite: (product: ProductRecord) => void;
+  isFavorite: (productId: string) => boolean;
 }
 
-function FeaturedProducts({ onAddToCart, onViewDetails }: FeaturedProductsProps) {
+function FeaturedProducts({ products, onAddToCart, onViewDetails, onToggleFavorite, isFavorite }: FeaturedProductsProps) {
   return (
     <section className="section bg-white">
       <div className="container-page">
@@ -319,21 +381,65 @@ function FeaturedProducts({ onAddToCart, onViewDetails }: FeaturedProductsProps)
             <h2 className="text-display-md font-display font-medium text-charcoal-900">Featured Cakes</h2>
             <p className="text-body text-text-muted mt-1">Our most loved creations</p>
           </div>
-          <Link to="/catalog">
-            <Button variant="ghost" size="sm" rightIcon={<ArrowRight className="w-4 h-4" />}>
-              View All
-            </Button>
-          </Link>
+          <LinkButton to="/catalog" variant="ghost" size="sm" rightIcon={<ArrowRight className="w-4 h-4" />}>
+            View All
+          </LinkButton>
         </div>
 
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
-          {featuredProducts.map((product) => (
+          {products.map((product) => (
             <ProductCard
               key={product.productId}
               product={product}
               variant="featured"
               onAddToCart={() => onAddToCart(product)}
               onViewDetails={() => onViewDetails(product)}
+              onToggleFavorite={() => onToggleFavorite(product)}
+              isFavorite={isFavorite(product.productId)}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Seasonal Specialties Section
+// -----------------------------------------------------------------------------
+
+interface SeasonalSpecialtiesProps {
+  products: ProductRecord[];
+  onAddToCart: (product: ProductRecord) => void;
+  onViewDetails: (product: ProductRecord) => void;
+  onToggleFavorite: (product: ProductRecord) => void;
+  isFavorite: (productId: string) => boolean;
+}
+
+function SeasonalSpecialties({ products, onAddToCart, onViewDetails, onToggleFavorite, isFavorite }: SeasonalSpecialtiesProps) {
+  return (
+    <section className="section bg-warm-50">
+      <div className="container-page">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div>
+            <h2 className="text-display-md font-display font-medium text-charcoal-900">Seasonal Specialties</h2>
+            <p className="text-body text-text-muted mt-1">Limited-time flavors for every celebration</p>
+          </div>
+          <LinkButton to="/catalog?category=seasonal" variant="ghost" size="sm" rightIcon={<ArrowRight className="w-4 h-4" />}>
+            View All Seasonal
+          </LinkButton>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {products.map((product) => (
+            <ProductCard
+              key={product.productId}
+              product={product}
+              variant="featured"
+              onAddToCart={() => onAddToCart(product)}
+              onViewDetails={() => onViewDetails(product)}
+              onToggleFavorite={() => onToggleFavorite(product)}
+              isFavorite={isFavorite(product.productId)}
             />
           ))}
         </div>
@@ -348,21 +454,18 @@ function FeaturedProducts({ onAddToCart, onViewDetails }: FeaturedProductsProps)
 
 function CTA() {
   return (
-    <section className="section bg-charcoal-900">
+    <section className="section bg-background">
       <div className="container-page">
-        <Card className="bg-gradient-to-br from-charcoal-900 to-charcoal-800 border-border-strong/50 text-white relative overflow-hidden">
-          <div className="absolute inset-0 bg-[url('/patterns/dots.svg')] opacity-5" />
+        <Card className="relative overflow-hidden border-border-strong bg-surface text-text-primary shadow-elevated">
           <div className="relative max-w-3xl">
-            <h2 className="text-display-md font-display font-medium mb-4">Ready for Something Special?</h2>
-            <p className="text-body-lg text-charcoal-300 mb-8">
+            <h2 className="text-display-md font-display font-medium text-text-primary mb-4">Ready for Something Special?</h2>
+            <p className="text-body-lg text-text-secondary mb-8">
               Let us create a custom cake that tells your story. From elegant weddings to fun birthdays,
               our bakers bring your vision to life.
             </p>
-            <Link to="/custom-cake">
-              <Button variant="secondary" size="lg" rightIcon={<ArrowRight className="w-5 h-5" />}>
-                Design Your Cake
-              </Button>
-            </Link>
+            <LinkButton to="/custom-cake" variant="secondary" size="lg" rightIcon={<ArrowRight className="w-5 h-5" />}>
+              Design Your Cake
+            </LinkButton>
           </div>
         </Card>
       </div>
@@ -378,19 +481,19 @@ function Testimonials() {
   const testimonials = [
     {
       quote: 'The chocolate fudge cake was absolutely divine! Moist, rich, and the perfect sweetness. My daughter\'s birthday was made perfect.',
-      author: 'Maria Santos',
+      author: 'AZXEL RECTO',
       occasion: 'Birthday Party',
       rating: 5,
     },
     {
       quote: 'We ordered a custom wedding cake and it exceeded all expectations. Beautiful design, incredible taste, and delivered on time.',
-      author: 'James & Patricia',
+      author: 'MARIA LOPEZ',
       occasion: 'Wedding',
       rating: 5,
     },
     {
       quote: 'Best ube cheesecake I\'ve ever had! The ube flavor is authentic and the texture is perfectly creamy. Will definitely order again.',
-      author: 'Kevin Reyes',
+      author: 'JAMES REYES',
       occasion: 'Anniversary',
       rating: 5,
     },
@@ -489,6 +592,10 @@ function Newsletter() {
 export function Home() {
   const navigate = useNavigate();
   const { addItem } = useCart();
+  const { toggleFavorite, isFavorite } = useFavorites();
+
+  // Get reactive product data - updates automatically when products are added/removed in admin
+  const { products: allProducts, categories: productCategories } = useProducts();
 
   const handleAddToCart = (product: ProductRecord) => {
     addItem(product, 1);
@@ -498,12 +605,60 @@ export function Home() {
     navigate(`/product/${product.productId}`);
   };
 
+  // Derive homepage product arrays from current product data
+  // This ensures deleted products automatically disappear from homepage
+  const homepageCarouselProducts = useMemo((): ProductRecord[] =>
+    HERO_CAROUSEL_PRODUCT_SLUGS
+      .map(slug => allProducts.find(product => product.slug === slug))
+      .filter((product): product is ProductRecord => product !== undefined && product.availabilityStatus === 'Available'),
+    [allProducts]
+  );
+
+  const featuredProducts = useMemo((): ProductRecord[] =>
+    FEATURED_PRODUCT_SLUGS
+      .map(slug => allProducts.find(product => product.slug === slug))
+      .filter((product): product is ProductRecord => product !== undefined && product.availabilityStatus === 'Available'),
+    [allProducts]
+  );
+
+  const seasonalProducts = useMemo((): ProductRecord[] =>
+    SEASONAL_PRODUCT_SLUGS
+      .map(slug => allProducts.find(product => product.slug === slug))
+      .filter((product): product is ProductRecord => product !== undefined && product.availabilityStatus === 'Available'),
+    [allProducts]
+  );
+
+  const categories = useMemo(() =>
+    productCategories.slice(0, 4).map(category => ({
+      id: category.categoryId,
+      name: category.categoryName,
+      description: MOCK_CATEGORIES.find(item => item.categoryName === category.categoryName)?.description
+        ?? `Browse our ${category.categoryName.toLowerCase()} selection.`,
+      image: categoryImages[category.categoryName] ?? '/placeholder-cake.svg',
+      count: allProducts.filter(product => product.categoryId === category.categoryId).length,
+    })),
+    [productCategories, allProducts]
+  );
+
   return (
     <>
-      <Hero />
+      <Hero homepageCarouselProducts={homepageCarouselProducts} />
       <Features />
-      <Categories />
-      <FeaturedProducts onAddToCart={handleAddToCart} onViewDetails={handleViewDetails} />
+      <Categories categories={categories} />
+      <FeaturedProducts
+        products={featuredProducts}
+        onAddToCart={handleAddToCart}
+        onViewDetails={handleViewDetails}
+        onToggleFavorite={toggleFavorite}
+        isFavorite={isFavorite}
+      />
+      <SeasonalSpecialties
+        products={seasonalProducts}
+        onAddToCart={handleAddToCart}
+        onViewDetails={handleViewDetails}
+        onToggleFavorite={toggleFavorite}
+        isFavorite={isFavorite}
+      />
       <Testimonials />
       <CTA />
       <Newsletter />

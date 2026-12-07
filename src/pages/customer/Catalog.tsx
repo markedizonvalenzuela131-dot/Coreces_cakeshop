@@ -5,7 +5,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { X, Grid, List, Search } from 'lucide-react';
-import { Button, Input, Select, Card } from '@/components/ui';
+import { Alert, Button, Input, Select, Card } from '@/components/ui';
 import { ProductCard } from '@/components/products';
 import { Breadcrumb } from '@/components/ui';
 import { cn } from '@/lib/utils';
@@ -14,12 +14,14 @@ import { EmptyState } from '@/components/common';
 import { useCart } from '@/context';
 import { useFavorites } from '@/context';
 
-const sortOptions = [
+const sortOptions: Array<{ value: NonNullable<ProductFilters['sortBy']>; label: string }> = [
   { value: 'newest', label: 'Newest First' },
   { value: 'price-asc', label: 'Price: Low to High' },
   { value: 'price-desc', label: 'Price: High to Low' },
   { value: 'name-asc', label: 'Name: A-Z' },
 ];
+
+const availabilityOptions = ['Available', 'Limited', 'Out of Stock'] as const;
 
 // -----------------------------------------------------------------------------
 // Catalog Page
@@ -45,6 +47,9 @@ export function Catalog() {
     setPageSize,
     clearFilters,
     hasActiveFilters,
+    isLoading,
+    error,
+    refresh,
   } = useProducts();
 
   const handleAddToCart = (product: (typeof paginatedProducts)[number]) => {
@@ -58,8 +63,10 @@ export function Catalog() {
   // Parse search params to initialize filters
   const categoryId = searchParams.get('category') || '';
   const search = searchParams.get('search') || '';
-  const sort = (searchParams.get('sort') || 'newest') as ProductFilters['sortBy'];
-  const availability = searchParams.get('availability') || '';
+  const sortParam = searchParams.get('sort');
+  const sort = sortOptions.find(option => option.value === sortParam)?.value ?? 'newest';
+  const availabilityParam = searchParams.get('availability');
+  const availability = availabilityOptions.find(value => value === availabilityParam) ?? '';
   const requestedPage = Number(searchParams.get('page')) || 1;
 
   // Sync URL params with filters
@@ -68,7 +75,7 @@ export function Catalog() {
       category: categoryId,
       search,
       sortBy: sort,
-      availability: availability as any,
+      availability,
     });
     setPage(requestedPage);
   }, [categoryId, search, sort, availability, requestedPage, setFilters, setPage]);
@@ -142,14 +149,14 @@ export function Catalog() {
       <div className="container-page py-8">
         <div>
           {/* Main Content */}
-          <main className="flex-1 min-w-0">
+          <section className="flex-1 min-w-0" aria-labelledby="catalog-title">
             {/* Catalog Header */}
             <div className="mb-6">
-              <h1 className="text-display-md font-display font-medium text-charcoal-900">
+              <h1 id="catalog-title" className="text-display-md font-display font-medium text-charcoal-900">
                 {activeCategory?.categoryName || 'All Products'}
               </h1>
               <p className="text-body text-text-muted mt-1">
-                {totalCount} product{totalCount !== 1 ? 's' : ''} found
+                {isLoading ? 'Loading products...' : `${totalCount} product${totalCount !== 1 ? 's' : ''} found`}
               </p>
             </div>
 
@@ -229,7 +236,22 @@ export function Catalog() {
             </Card>
 
             {/* Product Grid/List */}
-            {paginatedProducts.length > 0 ? (
+            {error ? (
+              <Alert
+                variant="error"
+                title="Unable to load products"
+                description={error}
+                action={
+                  <Button variant="outline" size="sm" onClick={() => void refresh()}>
+                    Try again
+                  </Button>
+                }
+              />
+            ) : isLoading ? (
+              <div className="py-12 text-center text-text-muted" role="status">
+                Loading cakes...
+              </div>
+            ) : paginatedProducts.length > 0 ? (
               <>
                 {viewMode === 'grid' ? (
                   <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
@@ -304,7 +326,7 @@ export function Catalog() {
               />
             )}
 
-          </main>
+          </section>
         </div>
       </div>
     </div>

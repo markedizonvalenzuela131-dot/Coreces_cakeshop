@@ -137,7 +137,7 @@ export function CustomRequests() {
   };
 
   // Table columns
-  const columns = useMemo(() => [
+  const columns = [
     {
       key: 'requestId',
       header: 'Request ID',
@@ -248,7 +248,7 @@ export function CustomRequests() {
       ),
       width: '100px',
     },
-  ], []);
+  ];
 
   const stats = useMemo(() => {
     const total = requests.length;

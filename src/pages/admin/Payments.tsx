@@ -109,7 +109,7 @@ export function Payments() {
   };
 
   // Table columns
-  const columns = useMemo(() => [
+  const columns = [
     {
       key: 'paymentId',
       header: 'Payment ID',
@@ -221,7 +221,7 @@ export function Payments() {
       ),
       width: '100px',
     },
-  ], []);
+  ];
 
   const stats = useMemo(() => {
     const total = payments.length;

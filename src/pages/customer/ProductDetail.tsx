@@ -6,7 +6,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Star, Heart, Share2, Truck, Shield, RotateCcw, Minus, Plus, Loader2, Check } from 'lucide-react';
 import { Button, Input, Badge, AvailabilityBadge, Tabs, TabPanels, TabPanel, Breadcrumb, Modal, Card, StatusBadge } from '@/components/ui';
-import { formatCurrency, formatDate, cn } from '@/lib/utils';
+import { formatCurrency, formatDate, cn, getProductImageFitClass } from '@/lib/utils';
 import { clsx } from 'clsx';
 import { useProducts } from '@/hooks';
 import { ProductCard } from '@/components/products';
@@ -150,7 +150,7 @@ export function ProductDetail() {
               <img
                 src={product.imageReference || '/placeholder-cake.svg'}
                 alt={product.productName}
-                className="w-full h-full object-cover transition-opacity duration-300"
+                className={cn('w-full h-full transition-opacity duration-300', getProductImageFitClass(product.categoryId))}
               />
             </div>
           </div>

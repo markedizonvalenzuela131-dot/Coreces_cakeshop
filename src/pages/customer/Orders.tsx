@@ -5,7 +5,7 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { X, Calendar, Search } from 'lucide-react';
-import { Button, Input, Select, Card, Table, createOrderColumns, Breadcrumb } from '@/components/ui';
+import { Button, LinkButton, Input, Select, Card, Table, createOrderColumns, Breadcrumb } from '@/components/ui';
 import type { OrderFilters } from '@/hooks/useOrders';
 import { useAuth } from '@/context';
 import type { OrderStatusName } from '@/types';
@@ -80,11 +80,9 @@ export function Orders() {
             <h1 className="text-display-md font-display font-medium text-charcoal-900">My Orders</h1>
             <p className="text-body text-text-muted mt-1">Track and manage your cake orders</p>
           </div>
-          <Link to="/catalog">
-            <Button leftIcon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>}>
-              Order Again
-            </Button>
-          </Link>
+          <LinkButton to="/catalog" leftIcon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>}>
+            Order Again
+          </LinkButton>
         </div>
 
         {/* Inline Filters Toolbar */}

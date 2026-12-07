@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { Heart, ShoppingCart, Eye } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { Badge } from '@/components/ui';
-import { formatCurrency, cn } from '@/lib/utils';
+import { formatCurrency, cn, getProductImageFitClass } from '@/lib/utils';
 import type { ProductRecord } from '@/data/mockData.types';
 
 interface ProductCardProps {
@@ -54,12 +54,12 @@ export function ProductCard({
 
   if (variant === 'list') {
     return (
-      <div className={cn('flex items-center gap-4 p-4 bg-white rounded-xl border border-border hover:shadow-md transition-shadow', className)}>
-        <div className="w-24 h-24 flex-shrink-0 rounded-lg bg-warm-50 overflow-hidden">
+      <div className={cn('product-card flex items-center gap-4 rounded-2xl border border-border bg-surface p-4 text-text-primary shadow-card transition-shadow hover:shadow-elevated', className)}>
+        <div className="h-24 w-24 flex-shrink-0 overflow-hidden rounded-xl bg-surface-hover">
           <img
             src={product.imageReference}
             alt={product.productName}
-            className="w-full h-full object-cover"
+            className={cn('w-full h-full', getProductImageFitClass(product.categoryId))}
             loading="lazy"
             onError={event => {
               event.currentTarget.onerror = null;
@@ -94,17 +94,19 @@ export function ProductCard({
           </p>
           {showActions && (
             <div className="flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={handleToggleFavorite}
-                aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-              >
-                <Heart
-                  className={cn('w-5 h-5', isFavorite ? 'fill-primary text-primary' : 'text-charcoal-400')}
-                  fill={isFavorite ? 'currentColor' : 'none'}
-                />
-              </Button>
+              {onToggleFavorite && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleToggleFavorite}
+                  aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                >
+                  <Heart
+                    className={cn('w-5 h-5', isFavorite ? 'fill-primary text-primary' : 'text-charcoal-400')}
+                    fill={isFavorite ? 'currentColor' : 'none'}
+                  />
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -129,27 +131,27 @@ export function ProductCard({
   }
 
   return (
-    <article className={cn('group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-white transition-all hover:-translate-y-1 hover:shadow-lg', className)}>
-      <div className="relative aspect-square overflow-hidden">
+    <article className={cn('product-card group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface text-text-primary shadow-card transition-all hover:-translate-y-1 hover:shadow-elevated', className)}>
+      <div className="relative aspect-[4/3] overflow-hidden bg-surface-hover sm:aspect-square">
         <img
           src={product.imageReference}
           alt={product.productName}
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          className={cn('w-full h-full transition-transform duration-500 ease-out group-hover:scale-105', getProductImageFitClass(product.categoryId))}
           loading="lazy"
           onError={event => {
             event.currentTarget.onerror = null;
             event.currentTarget.src = '/placeholder-cake.svg';
           }}
         />
-        <div className="absolute top-3 left-3 right-3 flex justify-between">
+        <div className="absolute left-3 right-3 top-3 flex items-start justify-between gap-2">
           {product.featured && (
-            <Badge variant="secondary" className="shadow-md">Featured</Badge>
+            <Badge variant="secondary" className="shadow-md">Bestseller</Badge>
           )}
-          <button
+          {onToggleFavorite && <button
             type="button"
             onClick={handleToggleFavorite}
             className={cn(
-              'w-9 h-9 rounded-full flex items-center justify-center shadow-md transition-all',
+              'ml-auto flex h-10 w-10 items-center justify-center rounded-full shadow-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
               isFavorite
                 ? 'bg-primary text-white'
                 : 'bg-white/90 text-charcoal-600 hover:bg-white hover:text-primary'
@@ -160,9 +162,9 @@ export function ProductCard({
               className={cn('w-5 h-5', isFavorite ? 'fill-current' : '')}
               fill={isFavorite ? 'currentColor' : 'none'}
             />
-          </button>
+          </button>}
         </div>
-        <div className="absolute bottom-3 left-3 right-3 flex justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+        <div className="absolute bottom-3 left-3">
           <Badge
             variant={product.availabilityStatus === 'Available' ? 'success' :
                    product.availabilityStatus === 'Limited' ? 'warning' : 'error'}

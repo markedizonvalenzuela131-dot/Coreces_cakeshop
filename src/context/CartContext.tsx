@@ -8,6 +8,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import type { Cart, CartItemWithProduct, CakeProduct } from '@/types';
 import { getAuthToken } from '@/services/api';
 import { getCollection, saveCollection } from '@/services/collectionService';
+import { realProductService } from '@/services/productService';
 import { toast } from 'sonner';
 
 // Polyfill for crypto.randomUUID() for older browsers
@@ -59,6 +60,49 @@ function getCartTotals(items: CartItemWithProduct[]) {
       0
     ),
   };
+}
+
+function isNotFoundApiError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'status' in error && error.status === 404;
+}
+
+function normalizeProductName(name: string): string {
+  return name.trim().toLowerCase();
+}
+
+async function refreshCartProducts(items: CartItemWithProduct[]): Promise<CartItemWithProduct[]> {
+  return Promise.all(items.map(async item => {
+    let product: CakeProduct;
+    try {
+      product = await realProductService.getProduct(item.productId);
+    } catch (error) {
+      if (!isNotFoundApiError(error)) throw error;
+
+      const { items: matches } = await realProductService.searchProducts(item.product.productName, {
+        page: 1,
+        pageSize: 100,
+      });
+      const legacyMatches = matches.filter(candidate =>
+        normalizeProductName(candidate.productName) === normalizeProductName(item.product.productName) &&
+        Math.round(Number(candidate.price) * 100) === Math.round(Number(item.product.price) * 100)
+      );
+
+      if (legacyMatches.length !== 1) {
+        return {
+          ...item,
+          product: { ...item.product, availabilityStatus: 'Discontinued' },
+        };
+      }
+      product = legacyMatches[0];
+    }
+
+    return {
+      ...item,
+      productId: product.productId,
+      product,
+      subtotalCalculation: product.price * item.quantity,
+    };
+  }));
 }
 
 function persistCartItems(items: CartItemWithProduct[]): void {
@@ -170,27 +214,17 @@ export const useCartStore = create<CartState>()(
         if (!getAuthToken()) return;
         const remoteItems = await getCollection<CartItemWithProduct>('cart');
         const localItems = get().items;
-
-        if (remoteItems.length) {
-          // Merge remote and local items: prefer remote for conflicts, but keep local additions
-          const mergedItems = [...remoteItems];
-          for (const localItem of localItems) {
-            const existingIndex = mergedItems.findIndex(r => r.productId === localItem.productId);
-            if (existingIndex >= 0) {
-              // Conflict: remote has this product - keep remote (server is source of truth)
-              // But could add logic to merge quantities if needed
-            } else {
-              // Local item not on server - add it
-              mergedItems.push(localItem);
-            }
+        // Merge remote and local items: prefer remote for conflicts, but keep local additions.
+        const mergedItems = [...remoteItems];
+        for (const localItem of localItems) {
+          const existingIndex = mergedItems.findIndex(item => item.productId === localItem.productId);
+          if (existingIndex < 0) {
+            mergedItems.push(localItem);
           }
-          get().setItems(mergedItems);
-          // Persist merged result to server
-          await saveCollection('cart', mergedItems);
-          return;
         }
-        // No remote items - push local items to server
-        await saveCollection('cart', localItems);
+        const refreshedItems = await refreshCartProducts(mergedItems);
+        get().setItems(refreshedItems);
+        await saveCollection('cart', refreshedItems);
       },
     }),
     {

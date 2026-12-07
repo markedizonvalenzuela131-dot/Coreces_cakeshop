@@ -19,12 +19,12 @@ import {
   Settings,
   ChevronRight,
   ChevronDown,
-  Cake,
   Menu,
   X,
 } from 'lucide-react';
 import { cn } from '@/utils';
 import { Button } from '@/components/ui';
+import { BrandLogo } from './BrandLogo';
 
 interface NavItem {
   label: string;
@@ -158,17 +158,13 @@ export function Sidebar({ collapsed = false, mobileOpen = false, onToggle, class
         <div className={cn('flex items-center justify-between h-16 px-4 border-b border-border', collapsed && 'justify-center')}>
           {!collapsed && (
             <Link to="/admin" className="flex items-center gap-2 overflow-hidden" aria-label="CorecesCake Admin">
-              <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center flex-shrink-0">
-                <Cake className="w-5 h-5 text-white" />
-              </div>
+              <BrandLogo className="h-8 w-8 flex-shrink-0" />
               <span className="text-heading-md font-display font-medium text-charcoal-900 truncate">CorecesCake</span>
             </Link>
           )}
           {collapsed && (
             <Link to="/admin" className="flex items-center justify-center" aria-label="CorecesCake Admin">
-              <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-                <Cake className="w-5 h-5 text-white" />
-              </div>
+              <BrandLogo className="h-8 w-8" />
             </Link>
           )}
           <Button

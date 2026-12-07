@@ -5,11 +5,11 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Plus, Search, Grid, X, Download, Upload, ChevronDown } from 'lucide-react';
-import { Alert, Button, Input, Select, Badge, DropdownMenu, Modal, ConfirmModal } from '@/components/ui';
+import { Alert, Button, LinkButton, Input, Select, Badge, DropdownMenu, Modal, ConfirmModal } from '@/components/ui';
 import { Card, Table } from '@/components/ui';
 import { createProductColumns, ProductCard } from '@/components/products';
 import { Breadcrumb } from '@/components/ui';
-import { formatCurrency, cn } from '@/lib/utils';
+import { formatCurrency, cn, getProductImageFitClass } from '@/lib/utils';
 import { containerPage } from '@/styles';
 import { useAdminProducts } from '@/hooks';
 import { EmptyState } from '@/components/common';
@@ -354,11 +354,9 @@ export function Products() {
           <Button variant="outline" leftIcon={<Upload className="w-4 h-4" />} onClick={() => setShowImportModal(true)}>
             Import CSV
           </Button>
-          <Link to="/admin/products/new" aria-label="Add Product" title="Add Product">
-            <Button size="icon" className="h-11 w-11" aria-label="Add Product" title="Add Product">
-              <Plus className="w-5 h-5" aria-hidden="true" />
-            </Button>
-          </Link>
+          <LinkButton to="/admin/products/new" size="icon" className="h-11 w-11" aria-label="Add Product" title="Add Product">
+            <Plus className="w-5 h-5" aria-hidden="true" />
+          </LinkButton>
         </div>
       </div>
 
@@ -625,7 +623,7 @@ function ProductDetailModal({ product, onClose }: { product: ProductRecord; onCl
     <div className="space-y-6">
       <div className="flex items-start gap-6">
         <div className="w-32 h-32 rounded-xl overflow-hidden bg-warm-50 flex-shrink-0">
-          <img src={product.imageReference || '/placeholder-cake.svg'} alt={product.productName} className="w-full h-full object-cover" />
+          <img src={product.imageReference || '/placeholder-cake.svg'} alt={product.productName} className={cn('w-full h-full', getProductImageFitClass(product.categoryId))} />
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-2">
@@ -659,9 +657,7 @@ function ProductDetailModal({ product, onClose }: { product: ProductRecord; onCl
 
       <div className="flex justify-end gap-3 pt-4 border-t border-border">
         <Button variant="outline" onClick={onClose}>Close</Button>
-        <Link to={`/admin/products/${product.productId}/edit`}>
-          <Button>Edit Product</Button>
-        </Link>
+        <LinkButton to={`/admin/products/${product.productId}/edit`}>Edit Product</LinkButton>
       </div>
     </div>
   );

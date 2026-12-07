@@ -4,7 +4,7 @@
 
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle, Truck, Clock, MapPin, Phone, Mail, Download, Share2 } from 'lucide-react';
-import { Button, Badge, Card, Alert, StatusBadge } from '@/components/ui';
+import { Button, LinkButton, Badge, Card, Alert, StatusBadge } from '@/components/ui';
 import { formatCurrency, formatDate, formatTime, cn, downloadFile, toCalendarDate, escapeCalendarText } from '@/lib/utils';
 import { clsx } from 'clsx';
 import { containerPage } from '@/styles';
@@ -96,7 +96,7 @@ export function OrderSuccess() {
               <p className="text-body text-text-muted mb-6">
                 This order is not available in your account.
               </p>
-              <Link to="/orders"><Button>Back to My Orders</Button></Link>
+              <LinkButton to="/orders">Back to My Orders</LinkButton>
             </div>
           </Card>
         </div>
@@ -343,11 +343,9 @@ export function OrderSuccess() {
 
             {/* Continue Shopping */}
             <div className="text-center">
-              <Link to="/catalog">
-                <Button variant="outline" className="w-full sm:w-auto">
-                  Continue Shopping
-                </Button>
-              </Link>
+              <LinkButton to="/catalog" variant="outline" className="w-full sm:w-auto">
+                Continue Shopping
+              </LinkButton>
               <p className="text-caption text-text-muted mt-3">Or <Link to="/orders" className="text-primary hover:underline">view your orders</Link></p>
             </div>
           </div>

@@ -581,24 +581,28 @@ export function getDateRange(
   switch (period) {
     case 'today':
       return { start: now, end: endOfDay(now) };
-    case 'yesterday':
+    case 'yesterday': {
       const yesterday = subDays(now, 1);
       return { start: yesterday, end: endOfDay(yesterday) };
+    }
     case 'thisWeek':
       return { start: startOfWeek(now), end: endOfWeek(now) };
-    case 'lastWeek':
+    case 'lastWeek': {
       const lastWeekStart = subDays(startOfWeek(now), 7);
       return { start: lastWeekStart, end: endOfWeek(lastWeekStart) };
+    }
     case 'thisMonth':
       return { start: startOfMonth(now), end: endOfMonth(now) };
-    case 'lastMonth':
+    case 'lastMonth': {
       const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
       return { start: lastMonthStart, end: endOfMonth(lastMonthStart) };
+    }
     case 'thisYear':
       return { start: startOfYear(now), end: endOfYear(now) };
-    case 'lastYear':
+    case 'lastYear': {
       const lastYearStart = new Date(now.getFullYear() - 1, 0, 1);
       return { start: lastYearStart, end: endOfYear(lastYearStart) };
+    }
     default:
       return { start: now, end: endOfDay(now) };
   }

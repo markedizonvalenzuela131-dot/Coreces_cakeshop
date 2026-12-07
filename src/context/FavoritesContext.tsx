@@ -186,18 +186,17 @@ export function FavoritesProvider({ children }: FavoritesProviderProps) {
     return () => window.removeEventListener('corecescake:auth-updated', syncFromServer);
   }, []);
 
-  // Sync with localStorage on changes
   useEffect(() => {
-    if (!state.isLoading) {
-      setStoredFavorites(state.items);
-      if (getAuthToken()) {
-        void saveCollection('favorites', state.items).catch(error => {
-          console.error('Failed to save favorites to MySQL:', error);
-          toast.error('Favorites are saved on this device but could not be synced to MySQL.');
-        });
-      }
-    }
+    if (!state.isLoading) setStoredFavorites(state.items);
   }, [state.items, state.isLoading, setStoredFavorites]);
+
+  useEffect(() => {
+    if (state.isLoading || !getAuthToken()) return;
+    void saveCollection('favorites', state.items).catch(error => {
+      console.error('Failed to save favorites to MySQL:', error);
+      toast.error('Favorites are saved on this device but could not be synced to MySQL.');
+    });
+  }, [state.items, state.isLoading]);
 
   // Actions
   const addToFavorites = useCallback((product: ProductCardData) => {

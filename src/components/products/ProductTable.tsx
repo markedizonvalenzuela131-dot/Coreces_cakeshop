@@ -7,7 +7,7 @@ import { Image, Edit, Trash2, Eye, MoreHorizontal } from 'lucide-react';
 import { Table, type Column } from '@/components/ui';
 import { DropdownMenu, type DropdownItem } from '@/components/ui';
 import { Badge } from '@/components/ui';
-import { formatCurrency, cn } from '@/lib/utils';
+import { formatCurrency, cn, getProductImageFitClass } from '@/lib/utils';
 import type { ProductRecord } from '@/data/mockData.types';
 
 export interface ProductTableActions {
@@ -29,7 +29,7 @@ export function createProductColumns(actions: ProductTableActions): Column<Produ
           <img
             src={product.imageReference}
             alt={product.productName}
-            className="w-full h-full object-cover"
+            className={cn('w-full h-full', getProductImageFitClass(product.categoryId))}
             loading="lazy"
           />
         </div>
@@ -157,7 +157,7 @@ export function createCustomerProductColumns(onView: (product: ProductRecord) =>
           <img
             src={product.imageReference}
             alt={product.productName}
-            className="w-full h-full object-cover"
+            className={cn('w-full h-full', getProductImageFitClass(product.categoryId))}
             loading="lazy"
           />
         </div>

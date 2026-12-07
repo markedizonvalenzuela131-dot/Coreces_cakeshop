@@ -5,8 +5,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Trash2, Plus, Minus, ArrowLeft, Gift, X } from 'lucide-react';
-import { Button, Input, Select, Badge, Alert, Card } from '@/components/ui';
-import { formatCurrency, cn, roundTo } from '@/lib/utils';
+import { Button, LinkButton, Input, Select, Badge, Alert, Card } from '@/components/ui';
+import { formatCurrency, cn, roundTo, getProductImageFitClass } from '@/lib/utils';
 import { useCart } from '@/context';
 import { EmptyState } from '@/components/common';
 import { api } from '@/services/api';
@@ -193,11 +193,9 @@ export function Cart() {
 
                 {/* Continue Shopping */}
                 <div className="mt-6 text-center">
-                  <Link to="/catalog">
-                    <Button variant="ghost" leftIcon={<ArrowLeft className="w-5 h-5" />}>
-                      Continue Shopping
-                    </Button>
-                  </Link>
+                  <LinkButton to="/catalog" variant="ghost" leftIcon={<ArrowLeft className="w-5 h-5" />}>
+                    Continue Shopping
+                  </LinkButton>
                 </div>
               </div>
 
@@ -272,6 +270,9 @@ function CartItem({ item, onUpdateQuantity, onRemove }: {
   onRemove: (id: string) => void;
 }) {
   const isAvailable = item.product?.availabilityStatus === 'Available';
+  const unavailableLabel = item.product?.availabilityStatus === 'Discontinued'
+    ? 'No longer in catalog'
+    : 'Out of Stock';
 
   return (
     <div className="p-6 flex gap-4" role="listitem">
@@ -281,11 +282,11 @@ function CartItem({ item, onUpdateQuantity, onRemove }: {
           <img
             src={item.product?.imageReference || '/placeholder-cake.svg'}
             alt={item.product?.productName}
-            className="w-full h-full object-cover"
+            className={cn('w-full h-full', getProductImageFitClass(item.product?.categoryId))}
           />
           {!isAvailable && (
             <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-              <Badge variant="error" className="text-xs">Out of Stock</Badge>
+              <Badge variant="error" className="text-xs">{unavailableLabel}</Badge>
             </div>
           )}
         </div>

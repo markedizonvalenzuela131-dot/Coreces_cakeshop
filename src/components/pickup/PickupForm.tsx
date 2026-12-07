@@ -241,9 +241,10 @@ export function BulkPickupForm({
 
   React.useEffect(() => {
     if (isOpen) {
+      const { startDate, endDate } = getBulkDateDefaults();
       reset({
-        startDate: toLocalDateInputValue(),
-        endDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        startDate,
+        endDate,
         timeSlots: [],
         maxOrders: 5,
         availabilityFlag: true,

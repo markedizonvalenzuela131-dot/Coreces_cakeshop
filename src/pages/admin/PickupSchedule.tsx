@@ -83,6 +83,8 @@ export function PickupSchedule() {
         });
         setOperationNotice('Pickup slot created and saved to the database.');
       }
+      setSearchQuery('');
+      setFilters({ date: viewMode === 'calendar' ? data.preferredDate : '' });
       setSelectedSlot(null);
     } catch (error) {
       console.error('Failed to save pickup slot:', error);
@@ -130,6 +132,9 @@ export function PickupSchedule() {
 
       setSaving(true);
       const created = await bulkCreateSchedules(schedulesToCreate);
+      setFilters({ date: '' });
+      setSearchQuery('');
+      setViewMode('list');
       setShowBulkCreate(false);
       setOperationNotice(`${created.length} pickup slot${created.length === 1 ? '' : 's'} created and saved to the database.`);
     } catch (error) {
@@ -259,7 +264,10 @@ export function PickupSchedule() {
           <button
             type="button"
             aria-pressed={viewMode === 'list'}
-            onClick={() => setViewMode('list')}
+            onClick={() => {
+              setFilters({ date: '' });
+              setViewMode('list');
+            }}
             className={cn('flex items-center px-4 py-2 rounded transition-colors', viewMode === 'list' ? 'bg-primary text-white' : 'text-text-muted hover:bg-warm-50')}
           >
             <span className="mr-2" aria-hidden="true">☷</span> List
@@ -294,7 +302,7 @@ export function PickupSchedule() {
               leftIcon={<Search className="w-4 h-4" />}
             />
             <p className="text-body-sm text-text-muted" aria-live="polite">
-              Showing {visibleSchedules.length} of {filteredSchedules.length} slots
+              Showing {visibleSchedules.length} of {schedules.length} slots
             </p>
           </div>
           <PickupList

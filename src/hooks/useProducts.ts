@@ -1,12 +1,12 @@
 // ============================================================================
 // SweetCrumb Bakery - useProducts Hook
-// Uses productService for data access (mock now, API ready)
+// Uses the configured product service for data access.
 // ============================================================================
 
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import type { ProductRecord } from '@/data/mockData.types';
 import type { AvailabilityStatus, PaginatedResponse, PaginationParams, FilterParams } from '@/types';
-import { productService } from '@/services/productService';
+import { productService, realProductService } from '@/services/productService';
 
 function toProductRecord(product: ProductRecord): ProductRecord {
   return {
@@ -83,7 +83,8 @@ const DEFAULT_PAGE_SIZE = 12;
 function useProductCatalog(
   productOverrides: ProductRecord[] = [],
   deletedProductIds: string[] = [],
-  autoRefresh = false
+  autoRefresh = false,
+  service = productService
 ): UseProductsResult {
   const [filters, setFiltersState] = useState<ProductFilters>(DEFAULT_FILTERS);
   const [pagination, setPagination] = useState<ProductPaginationOptions>({
@@ -116,8 +117,8 @@ function useProductCatalog(
         priceMax: filters.maxPrice,
       };
       const [response, nextCategories] = await Promise.all([
-        productService.getProducts(params),
-        productService.getCategories(),
+        service.getProducts(params),
+        service.getCategories(),
       ]);
       setProducts(response.items.map(product => toProductRecord(product as ProductRecord)));
       setCategories(nextCategories);
@@ -129,7 +130,7 @@ function useProductCatalog(
       if (!silent) setIsLoading(false);
       isFetchingRef.current = false;
     }
-  }, [filters.search, filters.category, filters.availability, filters.featured, filters.minPrice, filters.maxPrice]);
+  }, [filters.search, filters.category, filters.availability, filters.featured, filters.minPrice, filters.maxPrice, service]);
 
   // Load data on mount and when filters change.
   useEffect(() => {
@@ -276,40 +277,40 @@ function useProductCatalog(
     if (loadedProduct) return loadedProduct;
 
     try {
-      return toProductRecord(await productService.getProduct(id) as ProductRecord);
+      return toProductRecord(await service.getProduct(id) as ProductRecord);
     } catch {
       return undefined;
     }
-  }, [catalogProducts]);
+  }, [catalogProducts, service]);
 
   const getProductsByCategoryAsync = useCallback(async (categoryId: string) => {
     try {
-      const response = await productService.getProductsByCategory(categoryId);
+      const response = await service.getProductsByCategory(categoryId);
       return response.items.map(product => toProductRecord(product as ProductRecord));
     } catch {
       return [];
     }
-  }, []);
+  }, [service]);
 
   const getAvailableProductsAsync = useCallback(async () => {
     try {
-      const response = await productService.getProducts({ availabilityStatus: 'Available', page: 1, pageSize: 100 });
+      const response = await service.getProducts({ availabilityStatus: 'Available', page: 1, pageSize: 100 });
       return response.items.map(product => toProductRecord(product as ProductRecord));
     } catch {
       return [];
     }
-  }, []);
+  }, [service]);
 
   const getFeaturedProductsAsync = useCallback(async (limit = 8) => {
     try {
-      const response = await productService.getFeaturedProducts(limit);
+      const response = await service.getFeaturedProducts(limit);
       return response.map(product => toProductRecord(product as ProductRecord));
     } catch (error) {
       // Preserve original error for debugging
       if (error instanceof Error) throw error;
       throw new Error('Failed to load featured products.');
     }
-  }, [catalogProducts]);
+  }, [catalogProducts, service]);
 
   return {
     products: catalogProducts,
@@ -344,7 +345,7 @@ export function useProducts(): UseProductsResult {
   return useProductCatalog();
 }
 
-// Admin-specific hook with CRUD operations
+// Admin-specific hook with CRUD operations (uses real API)
 export function useAdminProducts(): UseProductsResult & {
   createProduct: (product: NewProductInput) => Promise<ProductRecord>;
   updateProduct: (id: string, updates: Partial<ProductRecord>) => Promise<void>;
@@ -352,13 +353,15 @@ export function useAdminProducts(): UseProductsResult & {
   toggleFeatured: (id: string) => Promise<void>;
 } {
   const [isMutating, setIsMutating] = useState(false);
-  const base = useProductCatalog([], [], true);
+
+  // Use a separate catalog that fetches from real API
+  const base = useProductCatalog([], [], true, realProductService);
 
   const createProduct = useCallback(
     async (productData: NewProductInput): Promise<ProductRecord> => {
       setIsMutating(true);
       try {
-        const newProduct = await productService.createProduct(productData);
+        const newProduct = await realProductService.createProduct(productData);
         await base.refresh();
         return toProductRecord(newProduct as ProductRecord);
       } finally {
@@ -373,7 +376,7 @@ export function useAdminProducts(): UseProductsResult & {
     try {
       const currentProduct = base.products.find(product => product.productId === id);
       if (!currentProduct) throw new Error(`Product "${id}" was not found`);
-      await productService.updateProduct(id, updates);
+      await realProductService.updateProduct(id, updates);
       await base.refresh();
     } finally {
       setIsMutating(false);
@@ -383,7 +386,7 @@ export function useAdminProducts(): UseProductsResult & {
   const deleteProduct = useCallback(async (id: string) => {
     setIsMutating(true);
     try {
-      await productService.deleteProduct(id);
+      await realProductService.deleteProduct(id);
       await base.refresh();
     } finally {
       setIsMutating(false);

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cake Images Viewer (37-51)</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 1400px; margin: 0 auto; padding: 20px; background: #f5f5f5; }
+        h1 { color: #333; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-top: 20px; }
+        .card { background: white; border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .card img { width: 100%; height: 280px; object-fit: contain; background: #fafafa; border-radius: 8px; }
+        .card h3 { margin: 12px 0 4px; font-size: 1.1rem; color: #333; }
+        .filename { color: #666; font-size: 0.85rem; font-family: monospace; margin-bottom: 4px; }
+        .dimensions { color: #888; font-size: 0.8rem; }
+        .mapping { margin-top: 8px; padding: 8px; background: #f0f7ff; border-radius: 6px; font-size: 0.9rem; }
+        .mapping select { width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+    <h1>🎂 Seasonal Cake Images (37.png - 51.png)</h1>
+    <p>Map each image to a product:</p>
+    <ul>
+        <li><strong>Valentine's Day:</strong> Red Velvet Heart Cake (₱799), Chocolate Strawberry Cake (₱750), Pink Rose Buttercream Cake (₱799)</li>
+        <li><strong>Mother's Day:</strong> Mother's Floral Cake (₱799), Mango Cream Cake (₱550), Lavender Celebration Cake (₱499)</li>
+        <li><strong>Father's Day:</strong> Father's Chocolate Drip Cake (₱799), Mocha Coffee Cake (₱799), Caramel Nut Cake (₱899)</li>
+        <li><strong>Christmas:</strong> Christmas Chocolate Cake (₱799), Christmas Fruitcake (₱850), Snowy White Christmas Cake (₱799)</li>
+        <li><strong>Halloween:</strong> Halloween Spider Web Cake (₱499), Pumpkin Spice Cake (₱499), Spooky Chocolate Cake (₱499)</li>
+    </ul>
+
+    <div class="grid" id="gallery"></div>
+
+    <script>
+        const images = [
+            { num: 37, w: 774, h: 833 },
+            { num: 38, w: 400, h: 400 },
+            { num: 39, w: 768, h: 768 },
+            { num: 40, w: 960, h: 1200 },
+            { num: 41, w: 1200, h: 800 },
+            { num: 42, w: 658, h: 740 },
+            { num: 43, w: 905, h: 905 },
+            { num: 44, w: 1200, h: 1200 },
+            { num: 45, w: 1500, h: 1500 },
+            { num: 46, w: 1259, h: 1259 },
+            { num: 47, w: 1000, h: 1000 },
+            { num: 48, w: 1024, h: 768 },
+            { num: 49, w: 1946, h: 1946 },
+            { num: 50, w: 850, h: 850 },
+            { num: 51, w: 1400, h: 1400 },
+        ];
+
+        const products = [
+            'Red Velvet Heart Cake',
+            'Chocolate Strawberry Cake',
+            'Pink Rose Buttercream Cake',
+            "Mother's Floral Cake",
+            'Mango Cream Cake',
+            'Lavender Celebration Cake',
+            "Father's Chocolate Drip Cake",
+            'Mocha Coffee Cake',
+            'Caramel Nut Cake',
+            'Christmas Chocolate Cake',
+            'Christmas Fruitcake',
+            'Snowy White Christmas Cake',
+            'Halloween Spider Web Cake',
+            'Pumpkin Spice Cake',
+            'Spooky Chocolate Cake',
+            '-- None / Unmatched --'
+        ];
+
+        const gallery = document.getElementById('gallery');
+        images.forEach(img => {
+            const orientation = img.w > img.h ? 'landscape' : img.w < img.h ? 'portrait' : 'square';
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `
+                <div class="filename">${img.num}.png</div>
+                <img src="file:///C:/Users/User/AppData/Local/Temp/claude/6ff972290b6e95bb/158b7121-0cc4-4019-aa70-29f63997daec/images/${img.num}.png" alt="Image ${img.num}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                <div style="display:none; height:280px; background:#eee; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#999;">Cannot load image</div>
+                <h3>Image ${img.num}</h3>
+                <div class="dimensions">${img.w} × ${img.h} (${orientation})</div>
+                <div class="mapping">
+                    <select onchange="saveMapping(${img.num}, this.value)">
+                        <option value="">-- Select Product --</option>
+                        ${products.map(p => `<option value="${p}">${p}</option>`).join('')}
+                    </select>
+                </div>
+            `;
+            gallery.appendChild(card);
+        });
+
+        function saveMapping(num, value) {
+            console.log(`${num}.png -> ${value || 'unmapped'}`);
+        }
+    </script>
+</body>
+</html>

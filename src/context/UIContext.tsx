@@ -5,7 +5,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { createContext, useContext, type ReactNode, type ReactElement } from 'react';
+import type { ReactNode, ReactElement } from 'react';
 
 // -----------------------------------------------------------------------------
 // Modal Types
@@ -242,111 +242,12 @@ if (typeof window !== 'undefined') {
   });
 }
 
-// -----------------------------------------------------------------------------
-// React Context
-// -----------------------------------------------------------------------------
-
-interface UIContextValue {
-  theme: 'light' | 'dark' | 'system';
-  setTheme: (theme: 'light' | 'dark' | 'system') => void;
-  toggleTheme: () => void;
-
-  modal: ModalState;
-  openModal: (config: ModalConfig) => void;
-  closeModal: () => void;
-
-  drawer: DrawerState;
-  openDrawer: (config: DrawerConfig) => void;
-  closeDrawer: () => void;
-
-  sidebarOpen: boolean;
-  toggleSidebar: () => void;
-  setSidebarOpen: (open: boolean) => void;
-
-  mobileMenuOpen: boolean;
-  toggleMobileMenu: () => void;
-  setMobileMenuOpen: (open: boolean) => void;
-
-  searchOpen: boolean;
-  toggleSearch: () => void;
-  setSearchOpen: (open: boolean) => void;
-
-  globalLoading: boolean;
-  setGlobalLoading: (loading: boolean) => void;
-
-  scrollLocked: boolean;
-  lockScroll: () => void;
-  unlockScroll: () => void;
-}
-
-const UIContext = createContext<UIContextValue | null>(null);
-
 export function UIProvider({ children }: { children: ReactNode }) {
-  const {
-    theme,
-    setTheme,
-    toggleTheme,
-    modal,
-    openModal,
-    closeModal,
-    drawer,
-    openDrawer,
-    closeDrawer,
-    sidebarOpen,
-    toggleSidebar,
-    setSidebarOpen,
-    mobileMenuOpen,
-    toggleMobileMenu,
-    setMobileMenuOpen,
-    searchOpen,
-    toggleSearch,
-    setSearchOpen,
-    globalLoading,
-    setGlobalLoading,
-    scrollLocked,
-    lockScroll,
-    unlockScroll,
-  } = useUIStore();
-
-  const value: UIContextValue = {
-    theme,
-    setTheme,
-    toggleTheme,
-    modal,
-    openModal,
-    closeModal,
-    drawer,
-    openDrawer,
-    closeDrawer,
-    sidebarOpen,
-    toggleSidebar,
-    setSidebarOpen,
-    mobileMenuOpen,
-    toggleMobileMenu,
-    setMobileMenuOpen,
-    searchOpen,
-    toggleSearch,
-    setSearchOpen,
-    globalLoading,
-    setGlobalLoading,
-    scrollLocked,
-    lockScroll,
-    unlockScroll,
-  };
-
-  return (
-    <UIContext.Provider value={value}>
-      {children}
-    </UIContext.Provider>
-  );
+  return <>{children}</>;
 }
 
 export function useUI() {
-  const context = useContext(UIContext);
-  if (!context) {
-    throw new Error('useUI must be used within a UIProvider');
-  }
-  return context;
+  return useUIStore();
 }
 
 // -----------------------------------------------------------------------------

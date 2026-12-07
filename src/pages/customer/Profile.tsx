@@ -392,7 +392,7 @@ export function Profile() {
           </aside>
 
           {/* Main Content */}
-          <main className="lg:col-span-3">
+          <section className="lg:col-span-3" aria-label="Profile settings">
             <Tabs
               tabs={tabs}
               activeTab={activeTab}
@@ -753,7 +753,7 @@ export function Profile() {
                 </div>
               </TabPanel>
             </TabPanels>
-          </main>
+          </section>
         </div>
       </div>
     </div>

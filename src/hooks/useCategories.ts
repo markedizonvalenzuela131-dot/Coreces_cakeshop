@@ -85,7 +85,7 @@ export function useCategories(): UseCategoriesResult {
 
   // Apply filters
   const filteredCategories = useMemo(() => {
-    let result = categories.filter((category) => {
+    const result = categories.filter((category) => {
       const matchesSearch =
         !filters.search ||
         category.categoryName.toLowerCase().includes(filters.search.toLowerCase()) ||

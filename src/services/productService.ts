@@ -3,13 +3,17 @@
 // ============================================================================
 
 import { api, API_ENDPOINTS } from './api';
-import type { CakeProduct, CakeProductFormData, ProductCardData, PaginatedResponse, PaginationParams, FilterParams } from '@/types';
+import type { CakeProduct, CakeProductFormData, ProductCardData, PaginatedResponse, PaginationParams, FilterParams, AvailabilityStatus } from '@/types';
+import { ENV } from '@/constants/config';
+import { getPersistedCollection, savePersistedCollection } from '@/utils/adminStore';
+import { MOCK_PRODUCTS, MOCK_CATEGORIES } from '@/data/mockData';
+import type { ProductRecord, CategoryRecord } from '@/data/mockData.types';
 
 // -----------------------------------------------------------------------------
-// Product Service
+// Real API Product Service
 // -----------------------------------------------------------------------------
 
-export const productService = {
+export const realProductService = {
   // Get all products with pagination and filtering
   async getProducts(
     params?: PaginationParams & FilterParams
@@ -167,16 +171,54 @@ export const productService = {
 };
 
 // -----------------------------------------------------------------------------
-// Mock Data Fallback (for development)
+// Mock Product Service (with localStorage persistence)
 // -----------------------------------------------------------------------------
 
-import { MOCK_PRODUCTS, MOCK_CATEGORIES } from '@/data/mockData';
-import type { ProductRecord, CategoryRecord } from '@/data/mockData.types';
-import { getPersistedCollection } from '@/utils/adminStore';
+const PRODUCTS_STORAGE_KEY = 'products';
+const REMOVED_DEMO_PRODUCT_IDS = new Set([
+  '1',
+  '2',
+  '3',
+  '4',
+  '5',
+  '6',
+  '7',
+  '8',
+  '9',
+  'prod-001',
+  'prod-002',
+  'prod-003',
+  'prod-004',
+  'prod-005',
+  'prod-006',
+  'prod-007',
+  'prod-008',
+  'prod-009',
+]);
+
+function getStoredProducts(): ProductRecord[] {
+  return getPersistedCollection<ProductRecord>(PRODUCTS_STORAGE_KEY, MOCK_PRODUCTS)
+    .filter(product => !REMOVED_DEMO_PRODUCT_IDS.has(product.productId));
+}
+
+function saveStoredProducts(products: ProductRecord[]): void {
+  savePersistedCollection(PRODUCTS_STORAGE_KEY, products);
+}
+
+function getStoredCategories(): CategoryRecord[] {
+  return getPersistedCollection<CategoryRecord>('categories', MOCK_CATEGORIES);
+}
+
+function saveStoredCategories(categories: CategoryRecord[]): void {
+  savePersistedCollection('categories', categories);
+}
 
 export const mockProductService = {
-  async getProducts(params?: PaginationParams & FilterParams): Promise<PaginatedResponse<CakeProduct>> {
-    let filtered = [...MOCK_PRODUCTS];
+  // Get all products with pagination and filtering
+  async getProducts(
+    params?: PaginationParams & FilterParams
+  ): Promise<PaginatedResponse<CakeProduct>> {
+    let filtered = [...getStoredProducts()];
 
     if (params?.search) {
       const search = params.search.toLowerCase();
@@ -222,13 +264,13 @@ export const mockProductService = {
   },
 
   async getProduct(id: string): Promise<CakeProduct> {
-    const product = MOCK_PRODUCTS.find((p: ProductRecord) => p.productId === id);
+    const product = getStoredProducts().find((p: ProductRecord) => p.productId === id);
     if (!product) throw new Error('Product not found');
     return product;
   },
 
   async getProductsByCategory(categoryId: string, params?: PaginationParams): Promise<PaginatedResponse<CakeProduct>> {
-    const filtered = MOCK_PRODUCTS.filter((p: ProductRecord) => p.categoryId === categoryId);
+    const filtered = getStoredProducts().filter((p: ProductRecord) => p.categoryId === categoryId);
     const page = params?.page || 1;
     const pageSize = params?.pageSize || 12;
     const start = (page - 1) * pageSize;
@@ -243,9 +285,114 @@ export const mockProductService = {
   },
 
   async getCategories(): Promise<Array<{ categoryId: string; categoryName: string }>> {
-    return getPersistedCollection<CategoryRecord>('categories', MOCK_CATEGORIES)
+    return getStoredCategories()
       .map(category => ({ categoryId: category.categoryId, categoryName: category.categoryName }));
   },
+
+  // Admin operations with localStorage persistence
+  async createProduct(data: CakeProductFormData): Promise<CakeProduct> {
+    const products = getStoredProducts();
+    const newId = String(Math.max(0, ...products.map(p => parseInt(p.productId) || 0)) + 1);
+    const newProduct: ProductRecord = {
+      productId: newId,
+      productName: data.productName,
+      description: data.description,
+      price: data.price,
+      categoryId: data.categoryId,
+      categoryName: '', // Will be filled by caller if needed
+      imageReference: data.imageReference || '/placeholder-cake.svg',
+      availabilityStatus: data.availabilityStatus,
+      featured: false,
+      images: [],
+      slug: data.productName.toLowerCase().replace(/\s+/g, '-'),
+      metaTitle: data.productName,
+      metaDescription: data.description,
+      dateAdded: new Date().toISOString(),
+      lastUpdated: new Date().toISOString(),
+    };
+    products.push(newProduct);
+    saveStoredProducts(products);
+    return newProduct;
+  },
+
+  async updateProduct(id: string, data: Partial<CakeProductFormData>): Promise<CakeProduct> {
+    const products = getStoredProducts();
+    const index = products.findIndex(p => p.productId === id);
+    if (index === -1) throw new Error('Product not found');
+
+    const updatedProduct = {
+      ...products[index],
+      ...data,
+      lastUpdated: new Date().toISOString(),
+    };
+    products[index] = updatedProduct;
+    saveStoredProducts(products);
+    return updatedProduct;
+  },
+
+  async deleteProduct(id: string): Promise<void> {
+    const products = getStoredProducts();
+    const filtered = products.filter(p => p.productId !== id);
+    saveStoredProducts(filtered);
+  },
+
+  async updateAvailability(id: string, availabilityStatus: AvailabilityStatus): Promise<CakeProduct> {
+    return this.updateProduct(id, { availabilityStatus });
+  },
+
+  // Get featured products (mock implementation)
+  async getFeaturedProducts(limit = 8): Promise<CakeProduct[]> {
+    const products = getStoredProducts()
+      .filter(p => p.featured)
+      .slice(0, limit);
+    return products;
+  },
+
+  // Categories admin operations
+  async createCategory(data: { categoryName: string; description: string; sortOrder: number }): Promise<{ categoryId: string; categoryName: string }> {
+    const categories = getStoredCategories();
+    const newId = String(Math.max(0, ...categories.map(c => parseInt(c.categoryId) || 0)) + 1);
+    const newCategory: CategoryRecord = {
+      categoryId: newId,
+      categoryName: data.categoryName,
+      description: data.description,
+      sortOrder: data.sortOrder,
+      imageUrl: '',
+      isActive: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      productCount: 0,
+    };
+    categories.push(newCategory);
+    saveStoredCategories(categories);
+    return { categoryId: newId, categoryName: data.categoryName };
+  },
+
+  async updateCategory(
+    id: string,
+    data: { categoryName: string; description: string; sortOrder: number }
+  ): Promise<{ categoryId: string; categoryName: string }> {
+    const categories = getStoredCategories();
+    const index = categories.findIndex(c => c.categoryId === id);
+    if (index === -1) throw new Error('Category not found');
+
+    const updatedCategory = { ...categories[index], ...data };
+    categories[index] = updatedCategory;
+    saveStoredCategories(categories);
+    return { categoryId: id, categoryName: data.categoryName };
+  },
+
+  async deleteCategory(id: string): Promise<void> {
+    const categories = getStoredCategories();
+    const filtered = categories.filter(c => c.categoryId !== id);
+    saveStoredCategories(filtered);
+  },
 };
+
+// -----------------------------------------------------------------------------
+// Service Factory - Returns appropriate service based on ENABLE_MOCK_DATA
+// -----------------------------------------------------------------------------
+
+export const productService = ENV.ENABLE_MOCK_DATA ? mockProductService : realProductService;
 
 export default productService;

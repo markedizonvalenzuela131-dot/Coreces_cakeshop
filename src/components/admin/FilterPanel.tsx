@@ -40,7 +40,6 @@ export interface FilterPanelProps {
   className?: string;
   collapsible?: boolean;
   defaultExpanded?: boolean;
-  showApplyButton?: boolean;
   loading?: boolean;
 }
 
@@ -50,7 +49,7 @@ function TextFilter({ config, value, onChange, onClear }: { config: FilterConfig
 
   useEffect(() => {
     setInputValue((value?.value as string) ?? '');
-  }, [value]);
+  }, [value?.value, value?.valueTo]);
 
   const handleChange = (val: string) => {
     setInputValue(val);
@@ -137,19 +136,21 @@ function SelectFilter({ config, value, onChange, onClear }: { config: FilterConf
 }
 
 function DateRangeFilter({ config, value, onChange, onClear }: { config: FilterConfig; value?: FilterValue; onChange: (val: FilterValue) => void; onClear: () => void }) {
-  const [fromDate, setFromDate] = useState(value?.value as string ?? '');
-  const [toDate, setToDate] = useState(value?.valueTo as string ?? '');
+  const [fromDate, setFromDate] = useState(typeof value?.value === 'string' ? value.value : '');
+  const [toDate, setToDate] = useState(typeof value?.valueTo === 'string' ? value.valueTo : '');
 
   useEffect(() => {
-    setFromDate((value?.value as string) ?? '');
-    setToDate((value?.valueTo as string) ?? '');
-  }, [value]);
+    setFromDate(typeof value?.value === 'string' ? value.value : '');
+    setToDate(typeof value?.valueTo === 'string' ? value.valueTo : '');
+  }, [value?.value, value?.valueTo]);
 
-  const handleChange = () => {
-    const hasFrom = fromDate.trim() !== '';
-    const hasTo = toDate.trim() !== '';
+  const handleChange = (nextFromDate: string, nextToDate: string) => {
+    setFromDate(nextFromDate);
+    setToDate(nextToDate);
+    const hasFrom = nextFromDate.trim() !== '';
+    const hasTo = nextToDate.trim() !== '';
     if (hasFrom || hasTo) {
-      onChange({ key: config.key, operator: 'between', value: fromDate, valueTo: toDate });
+      onChange({ key: config.key, operator: 'between', value: nextFromDate, valueTo: nextToDate });
     } else {
       onChange({ key: config.key, operator: 'between', value: '', valueTo: '' });
     }
@@ -164,7 +165,7 @@ function DateRangeFilter({ config, value, onChange, onClear }: { config: FilterC
           <Input
             type="date"
             value={fromDate}
-            onChange={e => { setFromDate(e.target.value); handleChange(); }}
+            onChange={e => handleChange(e.target.value, toDate)}
             placeholder="Start date"
             className="w-full"
           />
@@ -174,7 +175,7 @@ function DateRangeFilter({ config, value, onChange, onClear }: { config: FilterC
           <Input
             type="date"
             value={toDate}
-            onChange={e => { setToDate(e.target.value); handleChange(); }}
+            onChange={e => handleChange(fromDate, e.target.value)}
             placeholder="End date"
             className="w-full"
           />
@@ -191,23 +192,27 @@ function DateRangeFilter({ config, value, onChange, onClear }: { config: FilterC
 }
 
 function NumberRangeFilter({ config, value, onChange, onClear }: { config: FilterConfig; value?: FilterValue; onChange: (val: FilterValue) => void; onClear: () => void }) {
-  const [minValue, setMinValue] = useState(value?.value as string ?? '');
-  const [maxValue, setMaxValue] = useState(value?.valueTo as string ?? '');
+  const [minValue, setMinValue] = useState(String(value?.value ?? ''));
+  const [maxValue, setMaxValue] = useState(String(value?.valueTo ?? ''));
 
   useEffect(() => {
-    setMinValue((value?.value as string) ?? '');
-    setMaxValue((value?.valueTo as string) ?? '');
-  }, [value]);
+    setMinValue(String(value?.value ?? ''));
+    setMaxValue(String(value?.valueTo ?? ''));
+  }, [value?.value, value?.valueTo]);
 
-  const handleChange = () => {
-    const hasMin = minValue.trim() !== '';
-    const hasMax = maxValue.trim() !== '';
+  const handleChange = (nextMinValue: string, nextMaxValue: string) => {
+    setMinValue(nextMinValue);
+    setMaxValue(nextMaxValue);
+    const hasMin = nextMinValue.trim() !== '';
+    const hasMax = nextMaxValue.trim() !== '';
+    const minNumber = Number(nextMinValue);
+    const maxNumber = Number(nextMaxValue);
     if (hasMin || hasMax) {
       onChange({
         key: config.key,
         operator: 'between',
-        value: hasMin ? Number(minValue) : undefined,
-        valueTo: hasMax ? Number(maxValue) : undefined,
+        value: hasMin && Number.isFinite(minNumber) ? minNumber : undefined,
+        valueTo: hasMax && Number.isFinite(maxNumber) ? maxNumber : undefined,
       });
     } else {
       onChange({ key: config.key, operator: 'between', value: undefined, valueTo: undefined });
@@ -222,14 +227,14 @@ function NumberRangeFilter({ config, value, onChange, onClear }: { config: Filte
           type="number"
           placeholder="Min"
           value={minValue}
-          onChange={e => { setMinValue(e.target.value); handleChange(); }}
+          onChange={e => handleChange(e.target.value, maxValue)}
           className="w-full"
         />
         <Input
           type="number"
           placeholder="Max"
           value={maxValue}
-          onChange={e => { setMaxValue(e.target.value); handleChange(); }}
+          onChange={e => handleChange(minValue, e.target.value)}
           className="w-full"
         />
       </div>
@@ -301,7 +306,6 @@ export function FilterPanel({
   className = '',
   collapsible = true,
   defaultExpanded = true,
-  showApplyButton = false,
   loading = false,
 }: FilterPanelProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
@@ -399,13 +403,6 @@ export function FilterPanel({
           );
         })}
 
-        {showApplyButton && !loading && (
-          <div className="flex justify-end pt-2 border-t border-border">
-            <Button variant="primary" disabled={loading}>
-              {loading ? 'Applying...' : 'Apply Filters'}
-            </Button>
-          </div>
-        )}
       </div>
     </div>
   );
@@ -444,9 +441,11 @@ export function MobileFilterDrawer({
             hasActiveFilters={hasActiveFilters}
             activeFilterCount={activeFilterCount}
             collapsible={false}
-            showApplyButton={true}
             loading={loading}
           />
+          <div className="sticky bottom-0 border-t border-border bg-white p-4">
+            <Button className="w-full" onClick={onClose}>Done</Button>
+          </div>
         </div>
       </div>
     </>

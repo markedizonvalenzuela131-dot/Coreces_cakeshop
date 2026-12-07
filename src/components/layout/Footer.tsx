@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import { Cake, Truck, Shield, Heart, Facebook, Instagram, Twitter, Mail, MapPin, Phone, Clock } from 'lucide-react';
 import { cn } from '@/utils';
 import { toast } from '@/context';
+import { BrandLogo } from './BrandLogo';
 
 const navigation = {
   customer: [
@@ -15,26 +16,6 @@ const navigation = {
     { label: 'Custom Cakes', href: '/custom-cake' },
     { label: 'My Orders', href: '/orders' },
     { label: 'Favorites', href: '/favorites' },
-  ],
-  support: [
-    { label: 'Contact Us', href: '/contact' },
-    { label: 'FAQ', href: '/faq' },
-    { label: 'Delivery Info', href: '/delivery' },
-    { label: 'Pickup Locations', href: '/pickup' },
-    { label: 'Returns & Refunds', href: '/returns' },
-  ],
-  company: [
-    { label: 'About Us', href: '/about' },
-    { label: 'Our Story', href: '/story' },
-    { label: 'Careers', href: '/careers' },
-    { label: 'Press', href: '/press' },
-    { label: 'Sustainability', href: '/sustainability' },
-  ],
-  legal: [
-    { label: 'Privacy Policy', href: '/privacy' },
-    { label: 'Terms of Service', href: '/terms' },
-    { label: 'Cookie Policy', href: '/cookies' },
-    { label: 'Accessibility', href: '/accessibility' },
   ],
 };
 
@@ -53,9 +34,9 @@ const features = [
 ];
 
 const contactInfo = [
-  { icon: MapPin, text: '123 Baker Street, Manila, Philippines' },
-  { icon: Phone, text: '+63 2 8123 4567' },
-  { icon: Mail, text: 'hello@corecescake.com' },
+  { icon: MapPin, text: 'North Centro Sipocot Camarines Sur' },
+  { icon: Phone, text: '+63 9703226051' },
+  { icon: Mail, text: 'angeline@gmail.com' },
   { icon: Clock, text: 'Mon-Sat: 8AM-8PM | Sun: 9AM-6PM' },
 ];
 
@@ -95,11 +76,6 @@ export function Footer({ variant = 'default', className = '' }: FooterProps) {
           <p className="text-body-sm text-text-muted">
             © {new Date().getFullYear()} CorecesCake. All rights reserved.
           </p>
-          <div className="flex items-center gap-6">
-            <Link to="/privacy" className="text-body-sm text-text-muted hover:text-primary transition-colors">Privacy</Link>
-            <Link to="/terms" className="text-body-sm text-text-muted hover:text-primary transition-colors">Terms</Link>
-            <Link to="/cookies" className="text-body-sm text-text-muted hover:text-primary transition-colors">Cookies</Link>
-          </div>
         </div>
       </footer>
     );
@@ -122,13 +98,11 @@ export function Footer({ variant = 'default', className = '' }: FooterProps) {
     <footer className={cn('bg-charcoal-900 text-charcoal-100', className)}>
       {/* Main Footer */}
       <div className="container-page py-16 lg:py-24">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-8 lg:gap-12">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 lg:gap-12">
           {/* Brand */}
           <div className="lg:col-span-2">
             <Link to="/" className="flex items-center gap-2 mb-6" aria-label="CorecesCake Home">
-              <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center">
-                <Cake className="w-6 h-6 text-white" />
-              </div>
+              <BrandLogo className="h-10 w-10 shrink-0" />
               <span className="text-display-sm font-display font-medium text-white">CorecesCake</span>
             </Link>
             <p className="text-body text-charcoal-400 mb-6 max-w-xs text-pretty">
@@ -156,54 +130,6 @@ export function Footer({ variant = 'default', className = '' }: FooterProps) {
             <h4 className="text-heading-xs font-semibold text-white uppercase tracking-wider mb-4">Shop</h4>
             <ul className="space-y-3" role="list">
               {navigation.customer.map(item => (
-                <li key={item.label}>
-                  <Link
-                    to={item.href}
-                    className="text-body-sm text-charcoal-400 hover:text-primary transition-colors"
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-
-          <nav aria-label="Support links">
-            <h4 className="text-heading-xs font-semibold text-white uppercase tracking-wider mb-4">Support</h4>
-            <ul className="space-y-3" role="list">
-              {navigation.support.map(item => (
-                <li key={item.label}>
-                  <Link
-                    to={item.href}
-                    className="text-body-sm text-charcoal-400 hover:text-primary transition-colors"
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-
-          <nav aria-label="Company links">
-            <h4 className="text-heading-xs font-semibold text-white uppercase tracking-wider mb-4">Company</h4>
-            <ul className="space-y-3" role="list">
-              {navigation.company.map(item => (
-                <li key={item.label}>
-                  <Link
-                    to={item.href}
-                    className="text-body-sm text-charcoal-400 hover:text-primary transition-colors"
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-
-          <nav aria-label="Legal links">
-            <h4 className="text-heading-xs font-semibold text-white uppercase tracking-wider mb-4">Legal</h4>
-            <ul className="space-y-3" role="list">
-              {navigation.legal.map(item => (
                 <li key={item.label}>
                   <Link
                     to={item.href}
@@ -284,17 +210,9 @@ export function Footer({ variant = 'default', className = '' }: FooterProps) {
       {/* Copyright */}
       <div className="border-t border-charcoal-800 py-6">
         <div className="container-page">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-            <p className="text-body-sm text-charcoal-500">
-              © {new Date().getFullYear()} CorecesCake. All rights reserved.
-            </p>
-            <div className="flex items-center gap-6">
-              <Link to="/privacy" className="text-body-sm text-charcoal-500 hover:text-primary transition-colors">Privacy Policy</Link>
-              <Link to="/terms" className="text-body-sm text-charcoal-500 hover:text-primary transition-colors">Terms of Service</Link>
-              <Link to="/cookies" className="text-body-sm text-charcoal-500 hover:text-primary transition-colors">Cookie Policy</Link>
-              <Link to="/accessibility" className="text-body-sm text-charcoal-500 hover:text-primary transition-colors">Accessibility</Link>
-            </div>
-          </div>
+          <p className="text-body-sm text-charcoal-500">
+            © {new Date().getFullYear()} CorecesCake. All rights reserved.
+          </p>
         </div>
       </div>
     </footer>

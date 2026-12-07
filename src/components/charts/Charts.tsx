@@ -3,7 +3,7 @@
 // Using Recharts with SweetCrumb theme
 // ============================================================================
 
-import { forwardRef, type HTMLAttributes } from 'react';
+import { forwardRef, type HTMLAttributes, type ReactElement } from 'react';
 import {
   LineChart,
   Line,
@@ -14,6 +14,7 @@ import {
   PieChart,
   Pie,
   Cell,
+  ResponsiveContainer,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -66,7 +67,9 @@ export const ChartContainer = forwardRef<HTMLDivElement, ChartContainerProps>(
         style={{ height, ...props.style }}
         {...props}
       >
-        {children}
+        <ResponsiveContainer width="100%" height="100%">
+          {children as ReactElement}
+        </ResponsiveContainer>
       </div>
     );
   }

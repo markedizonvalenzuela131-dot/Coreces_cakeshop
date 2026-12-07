@@ -14,7 +14,7 @@ import { useCart } from '@/context';
 import { useAuth } from '@/context';
 import { toast } from '@/context';
 import { useCheckoutDraft } from '@/context';
-import { formatCurrency, formatDate, formatTime, cn, roundTo } from '@/lib/utils';
+import { formatCurrency, formatDate, formatTime, cn, roundTo, getProductImageFitClass } from '@/lib/utils';
 import { clsx } from 'clsx';
 import { containerPage } from '@/styles';
 import { saveStoredOrder, type StoredOrder } from '@/utils/orderStore';
@@ -93,13 +93,10 @@ export function Checkout() {
     const dateTime = Object.fromEntries(dateTimeParts.map(part => [part.type, part.value]));
     const todayValue = `${dateTime.year}-${dateTime.month}-${dateTime.day}`;
     const currentTime = `${dateTime.hour}:${dateTime.minute}`;
-    const lastPickupDateValue = new Date(Date.UTC(
-      Number(dateTime.year), Number(dateTime.month) - 1, Number(dateTime.day) + 14
-    )).toISOString().slice(0, 10);
 
     return schedules.filter((schedule) => {
       if (!schedule.availabilityFlag || schedule.currentOrders >= schedule.maxOrders) return false;
-      if (schedule.preferredDate < todayValue || schedule.preferredDate > lastPickupDateValue) return false;
+      if (schedule.preferredDate < todayValue) return false;
       if (schedule.preferredDate > todayValue) return true;
 
       const startTime = schedule.preferredTime.split('-')[0];
@@ -118,15 +115,7 @@ export function Checkout() {
   const [validatingPromo, setValidatingPromo] = useState(false);
 
   // Validate promo code on mount or when promo code changes
-  useEffect(() => {
-    const code = searchParams.get('promo')?.trim().toUpperCase();
-    if (code) {
-      setPromoCode(code);
-      validatePromoCode(code);
-    }
-  }, [searchParams]);
-
-  const validatePromoCode = async (code: string) => {
+  const validatePromoCode = React.useCallback(async (code: string) => {
     if (!code) {
       setPromoValidated(false);
       setPromoDiscount(0);
@@ -160,14 +149,22 @@ export function Checkout() {
         setPromoDiscount(0);
         setPromoDetails(null);
       }
-    } catch (error) {
+    } catch {
       setPromoValidated(false);
       setPromoDiscount(0);
       setPromoDetails(null);
     } finally {
       setValidatingPromo(false);
     }
-  };
+  }, [items, subtotal]);
+
+  useEffect(() => {
+    const code = searchParams.get('promo')?.trim().toUpperCase();
+    if (code) {
+      setPromoCode(code);
+      validatePromoCode(code);
+    }
+  }, [searchParams, validatePromoCode]);
 
   // Calculate order totals
   const discount = promoValidated ? promoDiscount : 0;
@@ -723,7 +720,7 @@ export function Checkout() {
                     {items.map(item => (
                       <div key={item.cartItemId} className="p-4 flex gap-4">
                         <div className="w-16 h-16 rounded-lg overflow-hidden bg-warm-50 flex-shrink-0">
-                          <img src={item.product?.imageReference || '/placeholder-cake.svg'} alt="" className="w-full h-full object-cover" />
+                          <img src={item.product?.imageReference || '/placeholder-cake.svg'} alt="" className={cn('w-full h-full', getProductImageFitClass(item.product?.categoryId))} />
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="font-medium text-charcoal-900 truncate">{item.product?.productName}</p>

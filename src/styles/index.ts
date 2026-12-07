@@ -16,14 +16,14 @@ export const containerWide = 'container-wide';
 // Theme configuration
 export const theme = {
   colors: {
-    primary: '#D47A8A',
-    'primary-light': '#E8A5B3',
-    'primary-dark': '#B85D6D',
-    secondary: '#F5E6E8',
-    accent: '#C8A97E',
-    'accent-light': '#DCC5A0',
-    'accent-dark': '#A88E63',
-    background: '#FFF8F9',
+    primary: '#8C493C',
+    'primary-light': '#F5E7E0',
+    'primary-dark': '#713A31',
+    secondary: '#F7EFE8',
+    accent: '#A8733E',
+    'accent-light': '#F4EBDD',
+    'accent-dark': '#805222',
+    background: '#FFFBF7',
     'background-alt': '#FDF0F2',
     charcoal: {
       50: '#F5F5F4',

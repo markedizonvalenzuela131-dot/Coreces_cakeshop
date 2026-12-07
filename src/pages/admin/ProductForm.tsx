@@ -2,16 +2,16 @@
 // SweetCrumb Bakery - Admin Product Form (Create/Edit) (Refactored)
 // ============================================================================
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Save, Camera, X, Image } from 'lucide-react';
-import { Button, Input, Textarea, Select, Badge, Alert, Card, AvailabilityBadge } from '@/components/ui';
+import { Button, LinkButton, Input, Textarea, Select, Badge, Alert, Card, AvailabilityBadge } from '@/components/ui';
 import { FormField, FormSwitch, FormFileInput, FormActions, FormSection, FormLayout } from '@/components/forms';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useCategories, useAdminProducts } from '@/hooks';
-import { formatCurrency, cn } from '@/lib/utils';
+import { formatCurrency, cn, getProductImageFitClass } from '@/lib/utils';
 import { clsx } from 'clsx';
 
 // -----------------------------------------------------------------------------
@@ -22,7 +22,7 @@ const productSchema = z.object({
   categoryId: z.string().min(1, 'Category is required'),
   productName: z.string().min(1, 'Product name is required').max(100, 'Name too long'),
   description: z.string().min(10, 'Description must be at least 10 characters').max(1000, 'Description too long'),
-  price: z.number().min(1000, 'Price must be at least ₱1,000').max(5000, 'Price cannot exceed ₱5,000'),
+  price: z.number().min(0, 'Price cannot be negative').max(6000, 'Price cannot exceed ₱6,000'),
   availabilityStatus: z.enum(['Available', 'Limited', 'Out of Stock', 'Discontinued']),
   imageReference: z.string().refine(
     value => !value || value.startsWith('/') || value.startsWith('data:image/') || /^https?:\/\//i.test(value),
@@ -100,13 +100,21 @@ export function ProductForm() {
     },
   });
 
+  const categoryId = form.watch('categoryId');
+
+  const productLoaderRef = useRef(getProductByIdAsync);
+
+  useEffect(() => {
+    productLoaderRef.current = getProductByIdAsync;
+  }, [getProductByIdAsync]);
+
   useEffect(() => {
     if (!isEditing) return;
     if (!id) return;
     let active = true;
     setIsLoadingProduct(true);
     setError(null);
-    getProductByIdAsync(id).then((product) => {
+    productLoaderRef.current(id).then((product) => {
       if (!active) return;
       if (!product) {
         setError('Product not found. It may have been deleted.');
@@ -135,7 +143,7 @@ export function ProductForm() {
       if (active) setIsLoadingProduct(false);
     });
     return () => { active = false; };
-  }, [form, getProductByIdAsync, id, isEditing]);
+  }, [form, id, isEditing]);
 
   const onSubmit = async (data: ProductFormData) => {
     setSubmitting(true);
@@ -221,9 +229,7 @@ export function ProductForm() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Link to="/admin/products">
-                <Button variant="outline">Cancel</Button>
-              </Link>
+              <LinkButton to="/admin/products" variant="outline">Cancel</LinkButton>
               <Button type="submit" form="product-form" loading={submitting} disabled={submitting || isLoadingProduct || Boolean(error)}>
                 <Save className="w-5 h-5 mr-2" />
                 {isEditing ? 'Save Changes' : 'Create Product'}
@@ -294,8 +300,8 @@ export function ProductForm() {
                         {...field}
                         type="number"
                         step="1"
-                        min="1000"
-                        max="5000"
+                        min="0"
+                        max="6000"
                         placeholder="3500"
                         error={fieldState.error?.message}
                         value={field.value || ''}
@@ -352,7 +358,7 @@ export function ProductForm() {
                       <div className="flex flex-wrap gap-2">
                         {imagePreviews.map((preview, index) => (
                           <div key={index} className="relative w-24 h-24 rounded-lg overflow-hidden">
-                            <img src={preview} alt={`Preview ${index + 1}`} className="w-full h-full object-cover" />
+                            <img src={preview} alt={`Preview ${index + 1}`} className={cn('w-full h-full', getProductImageFitClass(categoryId))} />
                             <button
                               type="button"
                               onClick={() => removeImage(index)}
@@ -495,7 +501,7 @@ function ProductPreviewCard({ form, imagePreviews }: { form: any; imagePreviews:
         {/* Image */}
         <div className="aspect-square rounded-xl overflow-hidden bg-warm-50 relative">
           {imagePreviews.length > 0 ? (
-            <img src={imagePreviews[0]} alt={productName || 'Product preview'} className="w-full h-full object-cover" />
+            <img src={imagePreviews[0]} alt={productName || 'Product preview'} className={cn('w-full h-full', getProductImageFitClass(categoryId))} />
           ) : (
             <div className="w-full h-full flex items-center justify-center">
               <svg className="w-16 h-16 text-warm-300" fill="currentColor" viewBox="0 0 24 24">
