@@ -223,10 +223,9 @@ export function Dashboard() {
 
       {/* Alerts */}
       {lowStockProducts.some(p => p.status === 'Out of Stock') && (
-        <Alert variant="warning" className="mb-6">
+        <Alert variant="warning" className="mb-6 items-center">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <AlertTriangle className="w-5 h-5" />
               <div>
                 <p className="font-medium">Low Stock Alert</p>
                 <p className="text-body-sm text-text-muted">{lowStockProducts.filter(p => p.status === 'Out of Stock').length} product(s) out of stock, {lowStockProducts.filter(p => p.status === 'Low Stock').length} running low</p>

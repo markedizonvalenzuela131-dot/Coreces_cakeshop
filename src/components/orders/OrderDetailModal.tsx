@@ -210,9 +210,21 @@ export function OrderDetailModal({
               <div key={index} className="flex items-center justify-between p-3 rounded-lg border border-border hover:bg-warm-50/50 transition-colors">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-lg bg-warm-100 flex items-center justify-center">
-                    <svg className="w-5 h-5 text-warm-400" fill="currentColor" viewBox="0 0 24 24">
-                      <path d="M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM12 8C13.1 8 14 8.9 14 10C14 11.1 13.1 12 12 12C10.9 12 10 11.1 10 10C10 8.9 10.9 8 12 8ZM12 14C13.1 14 14 14.9 14 16C14 17.1 13.1 18 12 18C10.9 18 10 17.1 10 16C10 14.9 10.9 14 12 14ZM4 20V18C4 16.34 5.34 15 7 15H17C18.66 15 20 16.34 20 18V20H4Z" />
-                    </svg>
+                    {item.imageReference ? (
+                      <img
+                        src={item.imageReference}
+                        alt={item.productName}
+                        className="w-full h-full rounded-lg object-cover"
+                        onError={event => {
+                          event.currentTarget.onerror = null;
+                          event.currentTarget.src = '/placeholder-cake.svg';
+                        }}
+                      />
+                    ) : (
+                      <svg className="w-5 h-5 text-warm-400" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM12 8C13.1 8 14 8.9 14 10C14 11.1 13.1 12 12 12C10.9 12 10 11.1 10 10C10 8.9 10.9 8 12 8ZM12 14C13.1 14 14 14.9 14 16C14 17.1 13.1 18 12 18C10.9 18 10 17.1 10 16C10 14.9 10.9 14 10 14ZM4 20V18C4 16.34 5.34 15 7 15H17C18.66 15 20 16.34 20 18V20H4Z" />
+                      </svg>
+                    )}
                   </div>
                   <div>
                     <p className="font-medium text-charcoal-900 truncate max-w-[200px]">{item.productName}</p>
