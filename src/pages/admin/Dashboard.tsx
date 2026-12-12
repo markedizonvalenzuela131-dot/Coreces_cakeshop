@@ -367,28 +367,28 @@ export function Dashboard() {
               <h2 className="text-heading-lg font-medium text-charcoal-900">Quick Actions</h2>
             </div>
             <div className="p-6 space-y-3">
-              <LinkButton to="/admin/products/new" variant="outline" className="w-full justify-start gap-3" leftIcon={<Package className="w-5 h-5" />}>
-                <div>
-                  <p className="font-medium text-charcoal-900">Add New Product</p>
-                  <p className="text-body-sm text-text-muted">Create a new cake listing</p>
+              <LinkButton to="/admin/products/new" variant="outline" className="w-full min-w-0 justify-start gap-3 px-3 py-2.5 text-left" leftIcon={<span className="flex h-5 w-5 shrink-0 items-center justify-center"><Package className="h-4 w-4" /></span>}>
+                <div className="min-w-0">
+                  <p className="whitespace-nowrap text-[13px] font-medium leading-5 text-charcoal-900">Add New Product</p>
+                  <p className="whitespace-nowrap text-xs leading-4 text-text-muted">Create a new cake listing</p>
                 </div>
               </LinkButton>
-              <LinkButton to="/admin/categories" variant="outline" className="w-full justify-start gap-3" leftIcon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414 0.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" /></svg>}>
-                <div>
-                  <p className="font-medium text-charcoal-900">Manage Categories</p>
-                  <p className="text-body-sm text-text-muted">Organize your products</p>
+              <LinkButton to="/admin/categories" variant="outline" className="w-full min-w-0 justify-start gap-3 px-3 py-2.5 text-left" leftIcon={<span className="flex h-5 w-5 shrink-0 items-center justify-center"><svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414 0.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" /></svg></span>}>
+                <div className="min-w-0">
+                  <p className="whitespace-nowrap text-[13px] font-medium leading-5 text-charcoal-900">Manage Categories</p>
+                  <p className="whitespace-nowrap text-xs leading-4 text-text-muted">Organize your products</p>
                 </div>
               </LinkButton>
-              <LinkButton to="/admin/pickup" variant="outline" className="w-full justify-start gap-3" leftIcon={<Calendar className="w-5 h-5" />}>
-                <div>
-                  <p className="font-medium text-charcoal-900">Manage Pickup Schedule</p>
-                  <p className="text-body-sm text-text-muted">Set available time slots</p>
+              <LinkButton to="/admin/pickup" variant="outline" className="w-full min-w-0 justify-start gap-3 px-3 py-2.5 text-left" leftIcon={<span className="flex h-5 w-5 shrink-0 items-center justify-center"><Calendar className="h-4 w-4" /></span>}>
+                <div className="min-w-0">
+                  <p className="whitespace-nowrap text-[13px] font-medium leading-5 text-charcoal-900">Manage Pickup Schedule</p>
+                  <p className="whitespace-nowrap text-xs leading-4 text-text-muted">Set available time slots</p>
                 </div>
               </LinkButton>
-              <LinkButton to="/admin/orders?status=Pending" variant="outline" className="w-full justify-start gap-3" leftIcon={<ShoppingCart className="w-5 h-5" />}>
-                <div>
-                  <p className="font-medium text-charcoal-900">Process Pending Orders</p>
-                  <p className="text-body-sm text-text-muted">Review and confirm new orders</p>
+              <LinkButton to="/admin/orders?status=Pending" variant="outline" className="w-full min-w-0 justify-start gap-3 px-3 py-2.5 text-left" leftIcon={<span className="flex h-5 w-5 shrink-0 items-center justify-center"><ShoppingCart className="h-4 w-4" /></span>}>
+                <div className="min-w-0">
+                  <p className="whitespace-nowrap text-[13px] font-medium leading-5 text-charcoal-900">Process Pending Orders</p>
+                  <p className="whitespace-nowrap text-xs leading-4 text-text-muted">Review and confirm new orders</p>
                 </div>
               </LinkButton>
             </div>

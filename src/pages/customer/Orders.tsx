@@ -87,7 +87,7 @@ export function Orders() {
 
         {/* Inline Filters Toolbar */}
         <Card className="mb-6 p-4 sm:p-5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1fr)_minmax(140px,165px)_minmax(130px,150px)_minmax(130px,150px)_minmax(145px,165px)_auto] lg:items-center lg:gap-2 xl:gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1fr)_minmax(140px,165px)_minmax(130px,150px)_minmax(145px,165px)_auto] lg:items-center lg:gap-2 xl:gap-3">
             <div className="sm:col-span-2 lg:col-span-1">
               <Input
                 type="search"
@@ -113,15 +113,6 @@ export function Orders() {
               className="w-full"
               leftIcon={<Calendar className="h-4 w-4" aria-hidden="true" />}
               aria-label="Orders from date"
-            />
-
-            <Input
-              type="date"
-              value={filters.dateTo}
-              onChange={e => setFilters({ dateTo: e.target.value })}
-              className="w-full"
-              leftIcon={<Calendar className="h-4 w-4" aria-hidden="true" />}
-              aria-label="Orders through date"
             />
 
             <Select

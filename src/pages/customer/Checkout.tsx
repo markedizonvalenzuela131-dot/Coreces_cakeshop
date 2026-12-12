@@ -53,8 +53,20 @@ const checkoutSchema = z.object({
 
 type CheckoutFormData = z.infer<typeof checkoutSchema>;
 
-const provinces = [
-  'Metro Manila', 'Cebu', 'Davao', 'Cavite', 'Laguna', 'Batangas', 'Rizal', 'Bulacan', 'Pampanga', 'Others'
+const provinces = ['Camarines Sur'];
+
+const camarinesSurCities = [
+  'Naga City',
+  'Iriga City',
+  'Baao',
+  'Bato',
+  'Buhi',
+  'Cabusao',
+  'Calabanga',
+  'Camaligan',
+  'Canaman',
+  'Caramoan',
+  'Sipocot',
 ];
 
 // -----------------------------------------------------------------------------
@@ -207,7 +219,7 @@ export function Checkout() {
         paymentMethod: 'Cash on Pickup',
       };
     }
-    return { paymentMethod: 'Cash on Pickup' };
+    return { paymentMethod: 'Cash on Pickup', province: 'Camarines Sur' };
   }, [user, isAuthenticated, draftState.draft]);
 
   const {
@@ -491,7 +503,7 @@ export function Checkout() {
 
           {/* Step 1: Contact Info */}
           {currentStep === 1 && (
-            <div className="grid lg:grid-cols-3 gap-8 animate-fade-in">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-fade-in">
               <div className="lg:col-span-2 space-y-6">
                 <FormSection title="Contact Information" description="We'll send order confirmation and updates to this email.">
                   <div className="grid sm:grid-cols-2 gap-4">
@@ -524,7 +536,7 @@ export function Checkout() {
 
           {/* Step 2: Pickup Schedule */}
           {currentStep === 2 && (
-            <div className="grid lg:grid-cols-3 gap-8 animate-fade-in">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-fade-in">
               <div className="lg:col-span-2 space-y-6">
                 <FormSection title="Pickup Schedule" description="Select your preferred pickup date and time. Pickup is free at our bakery.">
                   {pickupSchedulesLoading ? (
@@ -593,7 +605,7 @@ export function Checkout() {
 
           {/* Step 3: Billing Address */}
           {currentStep === 3 && (
-            <div className="grid lg:grid-cols-3 gap-8 animate-fade-in">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-fade-in">
               <div className="lg:col-span-2 space-y-6">
                 <FormSection title="Billing Address" description="Address for receipt and order records.">
                   <div className="grid sm:grid-cols-2 gap-4">
@@ -602,7 +614,13 @@ export function Checkout() {
                   </div>
                   <FormInput control={control} name="address" label="Street Address" placeholder="123 Main Street, Barangay" />
                   <div className="grid sm:grid-cols-3 gap-4">
-                    <FormInput control={control} name="city" label="City" placeholder="Quezon City" />
+                    <FormSelect
+                      control={control}
+                      name="city"
+                      label="City / Municipality"
+                      options={camarinesSurCities.map(city => ({ value: city, label: city }))}
+                      placeholder="Select city or municipality"
+                    />
                     <FormSelect
                       control={control}
                       name="province"
@@ -655,7 +673,7 @@ export function Checkout() {
 
           {/* Step 4: Review Order */}
           {currentStep === 4 && (
-            <div className="grid lg:grid-cols-3 gap-8 animate-fade-in">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-fade-in">
               <div className="lg:col-span-2 space-y-6">
                 <ReviewSection
                   title="Contact Information"
@@ -772,9 +790,14 @@ export function Checkout() {
               >
                 Back
               </Button>
-              <Button type="button" onClick={nextStep} disabled={submitting}>
+              <Button
+                type="button"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap leading-none"
+                rightIcon={<ChevronRight className="w-5 h-5 shrink-0" />}
+                onClick={nextStep}
+                disabled={submitting}
+              >
                 {currentStep === 3 ? 'Review Order' : 'Continue'}
-                <ChevronRight className="w-5 h-5" />
               </Button>
             </div>
           )}
@@ -901,18 +924,20 @@ function OrderSummarySidebar({ items, itemCount, subtotal, discount, promoCode, 
 
         {showDetails && (
           <>
-            <Alert variant="info" className="text-body-sm">
-              <div className="flex items-center gap-2">
-                <Truck className="w-4 h-4" />
-                <span>Free bakery pickup</span>
-              </div>
+            <Alert
+              variant="info"
+              className="text-body-sm"
+              icon={<Truck className="w-5 h-5 text-sage-600" />}
+            >
+              Free bakery pickup
             </Alert>
 
-            <Alert variant="info" className="text-body-sm">
-              <div className="flex items-center gap-2">
-                <Shield className="w-4 h-4" />
-                <span>Quality guaranteed or full refund</span>
-              </div>
+            <Alert
+              variant="info"
+              className="text-body-sm"
+              icon={<Shield className="w-5 h-5 text-sage-600" />}
+            >
+              Quality guaranteed or full refund
             </Alert>
           </>
         )}

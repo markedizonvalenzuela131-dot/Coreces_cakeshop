@@ -343,10 +343,16 @@ export function Drawer({
   if (!isOpen) return null;
 
   const sizeClasses = {
-    sm: position === 'bottom' ? 'h-[30vh]' : 'w-[30vw] min-w-[280px]',
-    md: position === 'bottom' ? 'h-[50vh]' : 'w-[50vw] min-w-[320px]',
-    lg: position === 'bottom' ? 'h-[70vh]' : 'w-[70vw] min-w-[380px]',
-    full: position === 'bottom' ? 'h-[90vh]' : 'w-[90vw]',
+    sm: position === 'bottom'
+      ? 'h-[30vh]'
+      : 'w-[min(280px,calc(100vw-2rem))] sm:w-[30vw] sm:min-w-[280px] max-w-[calc(100vw-2rem)]',
+    md: position === 'bottom'
+      ? 'h-[50vh]'
+      : 'w-[min(320px,calc(100vw-2rem))] sm:w-[50vw] sm:min-w-[320px] max-w-[calc(100vw-2rem)]',
+    lg: position === 'bottom'
+      ? 'h-[70vh]'
+      : 'w-[min(380px,calc(100vw-2rem))] sm:w-[70vw] sm:min-w-[380px] max-w-[calc(100vw-2rem)]',
+    full: position === 'bottom' ? 'h-[90vh]' : 'w-[90vw] max-w-[calc(100vw-2rem)]',
   };
 
   const positionClasses = {

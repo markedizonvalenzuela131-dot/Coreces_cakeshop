@@ -4,7 +4,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Trash2, Plus, Minus, ArrowLeft, Gift, X } from 'lucide-react';
+import { Trash2, Plus, Minus, ArrowLeft, Gift } from 'lucide-react';
 import { Button, LinkButton, Input, Select, Badge, Alert, Card } from '@/components/ui';
 import { formatCurrency, cn, roundTo, getProductImageFitClass } from '@/lib/utils';
 import { useCart } from '@/context';
@@ -118,17 +118,23 @@ export function Cart() {
           </div>
         ) : (
           <>
-            <div className="grid lg:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               {/* Cart Items */}
               <div className="lg:col-span-2">
-                <Card className="overflow-hidden">
-                  <div className="p-6 border-b border-border flex items-center justify-between">
+                <Card padding="none" className="overflow-hidden">
+                  <div className="p-4 sm:p-6 border-b border-border flex items-center justify-between">
                     <h2 className="text-heading-lg font-medium text-charcoal-900">
                       Cart Items ({itemCount})
                     </h2>
                     {items.length > 0 && (
-                      <Button variant="ghost" size="sm" onClick={clearCart} className="text-error">
-                        <Trash2 className="w-4 h-4 mr-1" /> Clear Cart
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={clearCart}
+                        leftIcon={<Trash2 className="w-4 h-4 shrink-0" />}
+                        className="items-center gap-1.5 leading-none text-error"
+                      >
+                        Clear Cart
                       </Button>
                     )}
                   </div>
@@ -161,32 +167,31 @@ export function Cart() {
                   <h3 className="text-heading-md font-medium text-charcoal-900 mb-4">Promo Code</h3>
                   {promoApplied ? (
                     <Alert variant="success" className="text-body-sm" dismissible onDismiss={handlePromoRemove}>
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center">
                         <span>
                           Promo code applied: <strong>{promoCode.toUpperCase()}</strong>
                           {promoDetails && <span className="ml-2 text-text-muted">({promoDetails.name})</span>}
                           {promoDetails?.type === 'free_pickup' ? ' - Free Pickup!' : ` - ${formatCurrency(discount)} off!`}
                         </span>
-                        <Button variant="ghost" size="icon" onClick={handlePromoRemove} aria-label="Remove promo code">
-                          <X className="w-4 h-4" />
-                        </Button>
                       </div>
                     </Alert>
                   ) : (
-                    <form onSubmit={handlePromoApply} className="flex gap-2">
-                      <Input
-                        type="text"
-                        placeholder="Enter promo code"
-                        value={promoCode}
-                        onChange={e => { setPromoCode(e.target.value.toUpperCase()); setPromoError(''); }}
-                        className="flex-1"
-                        aria-label="Promo code"
-                        disabled={validatingPromo}
-                      />
-                      <Button type="submit" disabled={validatingPromo}>
+                    <form onSubmit={handlePromoApply} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                      <div className="min-w-0 flex-1">
+                        <Input
+                          type="text"
+                          placeholder="Enter promo code"
+                          value={promoCode}
+                          onChange={e => { setPromoCode(e.target.value.toUpperCase()); setPromoError(''); }}
+                          className="w-full min-w-0"
+                          aria-label="Promo code"
+                          disabled={validatingPromo}
+                        />
+                      </div>
+                      <Button type="submit" disabled={validatingPromo} className="w-full shrink-0 sm:w-auto">
                         {validatingPromo ? 'Validating...' : 'Apply'}
                       </Button>
-                      {promoError && <Alert variant="error" className="w-full mt-2 text-body-sm">{promoError}</Alert>}
+                      {promoError && <Alert variant="error" className="w-full text-body-sm sm:basis-full">{promoError}</Alert>}
                     </form>
                   )}
                 </Card>
@@ -226,11 +231,12 @@ export function Cart() {
                     </div>
                   </div>
 
-                  <Alert variant="info" className="text-body-sm">
-                    <div className="flex items-center gap-2">
-                      <Gift className="w-4 h-4" />
-                      <span>Pickup is free! Select your preferred date & time at checkout.</span>
-                    </div>
+                  <Alert
+                    variant="info"
+                    className="text-body-sm"
+                    icon={<Gift className="w-5 h-5 text-sage-600" />}
+                  >
+                    Pickup is free! Select your preferred date & time at checkout.
                   </Alert>
 
                   {hasUnavailableItems && (
@@ -344,10 +350,10 @@ function CartItem({ item, onUpdateQuantity, onRemove }: {
             variant="ghost"
             size="sm"
             onClick={() => onRemove(item.cartItemId)}
-            className="text-error hover:bg-rose-50"
+            leftIcon={<Trash2 className="w-4 h-4 shrink-0" />}
+            className="items-center gap-1.5 leading-none text-error hover:bg-rose-50"
             aria-label="Remove item"
           >
-            <Trash2 className="w-4 h-4 mr-1" />
             Remove
           </Button>
         </div>

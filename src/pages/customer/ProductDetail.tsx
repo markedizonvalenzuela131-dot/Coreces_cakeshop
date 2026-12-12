@@ -142,7 +142,7 @@ export function ProductDetail() {
 
       <div className="container-page py-8">
         {/* Product Gallery & Info */}
-        <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 mb-12">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 mb-12">
           {/* Image Gallery */}
           <div className="space-y-4">
             {/* Main Image */}

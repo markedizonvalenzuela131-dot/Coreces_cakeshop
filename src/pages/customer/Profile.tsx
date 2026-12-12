@@ -79,8 +79,23 @@ function readStoredValue<T>(key: string, fallback: T): T {
 // Profile Page
 // -----------------------------------------------------------------------------
 
-const provinces = [
-  'Metro Manila', 'Cebu', 'Davao', 'Cavite', 'Laguna', 'Batangas', 'Rizal', 'Bulacan', 'Pampanga', 'Others'
+const provinces = ['Camarines Sur'];
+
+const camarinesSurCities = [
+  'South Centro',
+  'Calagbangan',
+  'Impig',
+  'North Centro',
+  'Tara',
+  'Gaongan',
+  'Malubago',
+  'Binahian',
+  'Manangle',
+  'Bolo Norte',
+  'BoLo Sur',
+  'South Villazar',
+  'North Villazar',
+  'Alteza',
 ];
 
 export function Profile() {
@@ -184,7 +199,7 @@ export function Profile() {
       phone: '',
       address: '',
       city: '',
-      province: '',
+      province: 'Camarines Sur',
       zipCode: '',
       isDefault: false,
     },
@@ -234,7 +249,7 @@ export function Profile() {
     toast.success('Address saved', 'Your delivery address was saved.');
     setShowAddAddress(false);
     setEditingAddress(null);
-    addressForm.reset({ label: '', type: 'home', firstName: '', lastName: '', phone: '', address: '', city: '', province: '', zipCode: '', isDefault: false });
+    addressForm.reset({ label: '', type: 'home', firstName: '', lastName: '', phone: '', address: '', city: '', province: 'Camarines Sur', zipCode: '', isDefault: false });
   };
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -327,7 +342,7 @@ export function Profile() {
           <p className="text-body text-text-muted mt-1">Manage your account settings and preferences</p>
         </div>
 
-        <div className="grid lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
           {/* Sidebar */}
           <aside className="lg:col-span-1">
             <Card className="sticky top-24 space-y-4">
@@ -657,7 +672,7 @@ export function Profile() {
                 <div className="space-y-6">
                   <div className="flex items-center justify-between">
                     <h2 className="text-heading-lg font-medium text-charcoal-900">Saved Addresses</h2>
-                    <Button leftIcon={<MapPin className="w-4 h-4" />} onClick={() => { setShowAddAddress(true); setEditingAddress(null); addressForm.reset({ label: '', type: 'home', firstName: '', lastName: '', phone: '', address: '', city: '', province: '', zipCode: '', isDefault: false }); }}>
+                    <Button leftIcon={<MapPin className="w-4 h-4" />} onClick={() => { setShowAddAddress(true); setEditingAddress(null); addressForm.reset({ label: '', type: 'home', firstName: '', lastName: '', phone: '', address: '', city: '', province: 'Camarines Sur', zipCode: '', isDefault: false }); }}>
                       Add New Address
                     </Button>
                   </div>
@@ -731,7 +746,13 @@ export function Profile() {
                           <FormInput control={addressForm.control} name="phone" label="Phone" type="tel" />
                           <FormInput control={addressForm.control} name="address" label="Street Address" />
                           <div className="grid sm:grid-cols-3 gap-4">
-                            <FormInput control={addressForm.control} name="city" label="City" />
+                            <FormSelect
+                              control={addressForm.control}
+                              name="city"
+                              label="City / Municipality"
+                              options={camarinesSurCities.map(city => ({ value: city, label: city }))}
+                              placeholder="Select city or municipality"
+                            />
                             <FormSelect
                               control={addressForm.control}
                               name="province"
